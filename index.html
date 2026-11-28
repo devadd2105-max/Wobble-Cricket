@@ -52,14 +52,17 @@
   /* answer the finger at once */
   #pads button.pressed{transform:scale(.9);background:#1f8a70;border-color:#7df9d0;opacity:1;filter:brightness(1.25)}
   #pads #intents button.pressed{background:#2fbf71}
-  #moveBox{position:absolute;left:1cqw;top:18.2cqw;width:16.5cqw;height:8.8cqw}
-  #moveBox button{top:1.2cqw;width:4.6cqw;height:5.4cqw;background:rgba(10,24,48,.55);border-radius:1cqw;border:0;font-size:3.4cqw}
-  #moveLeft{left:0}#moveRight{right:0}
-  #moveBox svg{position:absolute;left:5.6cqw;top:0;width:5.3cqw;height:6.4cqw}
-  #moveBox span{position:absolute;left:2cqw;right:2cqw;top:6.6cqw;background:rgba(10,24,48,.75);font-size:1.2cqw;border-radius:.4cqw;padding:.2cqw 0}
-  #stick{--tick:-5.9cqw;left:1.8cqw;top:31.5cqw;width:16cqw;height:16cqw;border-radius:50%;background:rgba(10,24,48,.5);border:.9cqw solid rgba(16,34,62,.9);box-sizing:border-box}
+  #moveBox{position:absolute;left:2.6cqw;top:18.6cqw;width:12.4cqw;height:13.6cqw}
+  #walk{left:0;top:0;width:12.4cqw;height:12.4cqw;border-radius:2.4cqw;background:rgba(10,24,48,.5)}
+  #walk b{position:absolute;font:400 2.6cqw/1 system-ui,sans-serif;pointer-events:none}
+  #moveUp{left:50%;top:.7cqw;transform:translateX(-50%)}#moveDown{left:50%;bottom:.7cqw;transform:translateX(-50%)}
+  #moveLeft{left:.8cqw;top:50%;transform:translateY(-50%)}#moveRight{right:.8cqw;top:50%;transform:translateY(-50%)}
+  #walkKnob{position:absolute;left:50%;top:50%;width:3.8cqw;height:3.8cqw;margin:-1.9cqw 0 0 -1.9cqw;border-radius:50%;background:rgba(190,215,245,.85);pointer-events:none}
+  #pads #walk.pressed{transform:none;background:rgba(31,138,112,.75)}
+  #moveBox span{position:absolute;left:0;right:0;top:12.6cqw;background:rgba(10,24,48,.75);font-size:1.05cqw;border-radius:.4cqw;padding:.15cqw 0}
+  #stick{--tick:-4.7cqw;left:2.2cqw;top:34.4cqw;width:13cqw;height:13cqw;border-radius:50%;background:rgba(10,24,48,.5);border:.9cqw solid rgba(16,34,62,.9);box-sizing:border-box}
   #stick .tick{position:absolute;left:50%;top:50%;width:0;height:0;border-left:.65cqw solid transparent;border-right:.65cqw solid transparent;border-bottom:1cqw solid #fff;margin:-.5cqw 0 0 -.65cqw}
-  #knob{position:absolute;width:5.2cqw;height:5.2cqw;margin:-2.6cqw 0 0 -2.6cqw;border-radius:50%;background:rgba(190,215,245,.85);border:.3cqw solid #fff;pointer-events:none}
+  #knob{position:absolute;width:4.3cqw;height:4.3cqw;margin:-2.15cqw 0 0 -2.15cqw;border-radius:50%;background:rgba(190,215,245,.85);border:.3cqw solid #fff;pointer-events:none}
   #intents{position:absolute;right:1cqw;top:28.8cqw;width:30cqw;display:flex;gap:.3cqw}
   #pads #intents button{position:static;flex:1;height:3.6cqw;background:rgba(10,24,48,.85);border:0;border-radius:.4cqw;text-transform:uppercase}
   #pads #intents button.on{background:#2fbf71}
@@ -67,7 +70,7 @@
   #pads .shot[data-s=front]{left:81cqw;top:42.8cqw}
   #pads .shot[data-s=special]{left:73cqw;top:37.8cqw;font-size:1.2cqw}
   #pads .shot[data-s=leave]{left:89cqw;top:37.8cqw}
-  #pads #bowlBtn{right:1cqw;top:23.4cqw;width:11cqw;height:4.2cqw;border-radius:2.1cqw;background:#e9c46a;color:#111}
+  #pads #bowlBtn{right:1cqw;top:21.8cqw;width:15cqw;height:5.8cqw;border-radius:2.9cqw;background:#ffd23f;color:#111;font-size:2.2cqw;box-shadow:0 0 0 .45cqw rgba(255,255,255,.75)}
   #pads .run[data-r="1"]{left:81cqw;top:32.9cqw}
   #pads .run[data-r="2"]{left:89cqw;top:37.8cqw}
   #pads .run[data-r=cancel]{left:81cqw;top:42.8cqw;font-size:1.2cqw}
@@ -98,15 +101,17 @@
   }
   @media (orientation:portrait) and (max-width:700px){
     body.buttons #stage,body.pads-solo #stage,body.big #stage,body.big.pads-solo #stage{width:100vw}
-    #corner{left:auto;right:2cqw;top:41.5cqw}
+    #corner{left:50%;transform:translateX(-50%);top:120cqw;white-space:nowrap}
     #corner button{font-size:11px}
     #pads{position:relative;inset:auto;height:63cqw}
     #pads button,#pads .touch{font-size:3cqw}
     #pads .round{width:17cqw;height:17cqw}
-    #moveBox{left:4cqw;top:1cqw;width:32cqw;height:17cqw}
-    #moveBox button{width:9cqw;height:11cqw;font-size:7cqw}
-    #moveBox svg{left:10.5cqw;width:11cqw;height:13cqw}
-    #moveBox span{top:13cqw;font-size:2.4cqw;left:3cqw;right:3cqw}
+    #moveBox{left:10cqw;top:0;width:21cqw;height:21cqw}
+    #walk{width:21cqw;height:21cqw;border-radius:5cqw}
+    #walk b{font-size:4.6cqw}
+    #moveUp{top:1cqw}#moveDown{bottom:1cqw}#moveLeft{left:1cqw}#moveRight{right:1cqw}
+    #walkKnob{width:7cqw;height:7cqw;margin:-3.5cqw 0 0 -3.5cqw}
+    #moveBox span{display:none}
     #stick{--tick:-14cqw;left:2cqw;top:22cqw;width:37cqw;height:37cqw;border-width:2cqw}
     #knob{width:12cqw;height:12cqw;margin:-6cqw 0 0 -6cqw}
     #stick .tick{border-left-width:1.5cqw;border-right-width:1.5cqw;border-bottom-width:2.3cqw;margin:-1.1cqw 0 0 -1.5cqw}
@@ -143,7 +148,7 @@
   <label>Ground <select id="venue"></select></label>
   <button id="aerial">View ground</button>
   <label>Controls <select id="controls"><option value="buttons">On-screen buttons</option><option value="aim">Move to aim</option></select></label>
-  <label>Camera <select id="camera"><option value="broadcast">Behind bowler</option><option value="batter">Behind batter</option><option value="side">Angled side</option></select></label>
+  <label>Camera <select id="camera"><option value="shoulder">Over the shoulder</option><option value="broadcast">Behind bowler</option><option value="batter">Behind batter</option><option value="side">Angled side</option></select></label>
 </div>
 <div class="bar">
   <label>Player 1 kit <select id="kit0"></select></label>
@@ -152,6 +157,7 @@
 <div class="bar">
   <label>Ball trail <select id="trail"><option value="off">Off</option><option value="short">Short</option><option value="long">Long</option></select></label>
   <label><input id="guide" type="checkbox"> Sweet-spot guide in practice</label>
+  <label><input id="radar" type="checkbox" checked> Field map on the picture</label>
   <label><input id="standard" type="checkbox"> Standard stats (career upgrades off)</label>
 </div>
 <div class="bar">
@@ -180,10 +186,11 @@
 </div>
 <div id="pads" hidden>
   <div id="moveBox">
-    <button id="moveLeft" class="touch" aria-label="Move batsman left">&#9664;</button>
-    <svg viewBox="0 0 50 60" aria-hidden="true"><g stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"><path d="M33 56V30M39 56V30M45 56V30M31 30h16"/><circle cx="15" cy="13" r="5" fill="#fff"/><path d="M14 19l-3 18M11 37l-5 18M11 37l9 18M13 24l11 8M24 32l-4 20"/></g></svg>
+    <div id="walk" class="touch" role="slider" aria-label="Move batsman">
+      <b id="moveUp">&#9650;</b><b id="moveLeft">&#9664;</b><b id="moveRight">&#9654;</b><b id="moveDown">&#9660;</b>
+      <div id="walkKnob"></div>
+    </div>
     <span>MOVE BATSMAN</span>
-    <button id="moveRight" class="touch" aria-label="Move batsman right">&#9654;</button>
   </div>
   <div id="stick" class="touch" role="slider" aria-label="Shot direction"><div id="knob"></div></div>
   <div id="intents"><button data-i="push">Push</button><button data-i="stroke">Stroke</button><button data-i="loft">Loft</button></div>
@@ -240,6 +247,7 @@
 <script src="venues.js"></script>
 <script src="features.js"></script>
 <script src="extras.js"></script>
+<script src="field.js"></script>
 <script src="bat3d.js"></script>
 <script src="gl.js"></script>
 <script src="players.js"></script>

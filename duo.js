@@ -8,6 +8,7 @@ const NEAR_X = 105, FAR_X = 640;     // on-screen crease positions
 let swingZ = 0;                       // how far off the middle of the blade, for working out the shot
 let stance = null;                    // the batter in 3D (bat3d.js)
 const stepKeys = new Set();           // footwork keys being held
+let walkPad = null;                   // the movement pad: [right, up], each -1..1, while a finger is on it
 const DELIVERIES = [
   // type, bowler, speed range (km/h), where it pitches, sideways kick after bounce
   { name: 'Good length', kind: 'Pacer', kmh: [130, 148], pitch: [250, 330], skid: 1, kick: 1, seam: 6 },
@@ -18,8 +19,12 @@ const DELIVERIES = [
   { name: 'Flighted', kind: 'Spinner', kmh: [68, 80], pitch: [260, 360], skid: 0.85, kick: 1.1, turn: -9 },
   { name: 'Outswinger', kind: 'Pacer', kmh: [128, 142], pitch: [240, 320], skid: 1, kick: 1, swing: -220, air: 90 },
   { name: 'Inswinging yorker', kind: 'Pacer', kmh: [132, 146], pitch: [140, 175], skid: 1, kick: 1, swing: 220, air: -90 },
-  { name: 'Slower bouncer', kind: 'Pacer', kmh: [100, 112], pitch: [430, 500], skid: 1, kick: 1.15 }
+  { name: 'Slower bouncer', kind: 'Pacer', kmh: [100, 112], pitch: [430, 500], skid: 1, kick: 1.15 },
+  { name: 'Slower ball', kind: 'Pacer', kmh: [98, 112], pitch: [240, 320], skid: 0.9, kick: 1 },
+  { name: 'Off cutter', kind: 'Pacer', kmh: [112, 126], pitch: [250, 320], skid: 1, kick: 1, turn: -11 }
 ];
+// how unforgiving a delivery is to time: quick and full is hardest, slow and short is kindest. 1 is a middling ball.
+const toughness = d => !d ? 1 : clamp((1 + (d.speed - 115) / 200) * (d.bounceAt <= 180 ? 1.12 : 1), 0.8, 1.3);
 
 let duo = null;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -39,7 +44,7 @@ function fieldSpots(n, rng = Math.random) {
 
 function duoNew(cfg = {}) {
   cfg = { wickets: WICKETS, ...cfg };
-  duo = { cfg, card: [{ r: 0, b: 0 }, { r: 0, b: 0 }], recent: [], timing: {}, outs: {}, rule: null, wind: newWind(cfg.seed === undefined ? Math.random : mulberry(cfg.seed + 7)), history: [], slogs: 0, wheel: [], bonus: 0, fours: 0, sixes: 0, streak: 0, bestShot: null, last: null, cue: null, party: null, did: {}, heads: [0, 0], comment: '', zone: 0, shot: null, phase: 'ready', score: 0, wickets: 0, balls: 0, striker: 0, msg: '', t: 0, field: [] };
+  duo = { cfg, card: [{ r: 0, b: 0 }, { r: 0, b: 0 }], stand: { r: 0, b: 0 }, marks: [], recent: [], timing: {}, outs: {}, rule: null, wind: newWind(cfg.seed === undefined ? Math.random : mulberry(cfg.seed + 7)), history: [], slogs: 0, wheel: [], bonus: 0, fours: 0, sixes: 0, streak: 0, bestShot: null, last: null, cue: null, party: null, did: {}, heads: [0, 0], comment: '', zone: 0, shot: null, phase: 'ready', score: 0, wickets: 0, balls: 0, striker: 0, msg: '', t: 0, field: [] };
   duoReset();
   startOver();
 }
@@ -52,7 +57,7 @@ function duoReset() {
   stance = { ...newStance(), aim: stance ? stance.aim : { x: 0, y: 0.5 }, ...(buttonsOn() && stance ? { x: stance.x } : {}) };
   if (buttonsOn()) { play3.foot = 'none'; opts.shot = 0; }
   duo.left = false; duo.meter = null;
-  if (duo.outEnd !== undefined) { duo.card[duo.outEnd] = { r: 0, b: 0 }; delete duo.outEnd; }
+  if (duo.outEnd !== undefined) { duo.card[duo.outEnd] = { r: 0, b: 0 }; duo.stand = { r: 0, b: 0 }; delete duo.outEnd; }
   duo.zone = Math.random() * Math.PI * 2 - Math.PI;
   duo.returning = false; duo.dived = false; duo.clock = 0; duo.tapAt = -9;
   const c = duo.cfg;
@@ -99,6 +104,8 @@ function release() {
 function stepDelivery(dt) {
   const before = ball.z;
   flight3(ball, duo.delivery, dt);
+  const keeper = duo.field.find(f => f.role === 'keeper');
+  if (keeper) keeper.y += clamp(ball.x - keeper.y, -2.5 * dt, 2.5 * dt);
   const touch = batHits(stance, ball);
   if (touch) return launch(touch);
   if (hitsStumps(ball, before)) return wicket('Bowled!');
@@ -108,9 +115,13 @@ function stepDelivery(dt) {
 // Which way the footwork keys are pushing
 function footMove() {
   const down = (...k) => k.some(x => stepKeys.has(x)) ? 1 : 0;
-  return {
-    x: (down('d', 'arrowright') - down('a', 'arrowleft')) * (play3.camera === 'broadcast' ? -1 : 1),   // left means left on screen
-    z: down('w', 'arrowup') - down('s', 'arrowdown') };
+  // [right, up] on the screen, from the keys or the movement pad
+  let sx = down('d', 'arrowright') - down('a', 'arrowleft'), sy = down('w', 'arrowup') - down('s', 'arrowdown');
+  if (walkPad) [sx, sy] = walkPad;
+  const long = Math.hypot(sx, sy);
+  if (long > 1) { sx /= long; sy /= long; }
+  if (play3.camera === 'broadcast') return { x: -sx, z: sy };
+  return { x: sx, z: sy };                    // left means left on screen, up means towards the bowler
 }
 const footTarget = () => play3.foot === 'front' ? 1.85 : play3.foot === 'back' ? 0.75 : SIM.crease.start.z;
 function swing() {
@@ -120,14 +131,15 @@ function swing() {
 
 // The contact becomes a shot, starting from exactly where bat met ball
 function launch(touch) {
-  const numbers = contactNumbers(touch);
+  const numbers = contactNumbers(touch), tough = toughness(duo.delivery);
+  numbers.x = 215 + (numbers.x - 215) * tough;          // the same slip costs more against a hard ball
   swingZ = numbers.miss;
   const s = shotFrom(numbers);
   duo.shot = s;
   duo.timing[s.label] = (duo.timing[s.label] || 0) + 1;
   buzz(s.quality > 0.8 ? 35 : s.quality < 0.35 ? [15, 40, 15] : 20);
-  onContact(s, touch);
-  if (duo.meter) duo.meter.err = touch.phi / SIM.swing.rate;      // once bat meets ball, the meter reads the contact itself
+  onContact(s, { ...touch, phi: touch.phi * tough });
+  if (duo.meter) duo.meter.err = touch.phi * tough / SIM.swing.rate;      // once bat meets ball, the meter reads the contact itself
   if (opts.loft) duo.slogs++;
   const flat = s.speed * Math.cos(s.lift);
   // field coordinates: x along the pitch, y across, z up. The same world as the delivery.
@@ -178,15 +190,15 @@ function stepField(dt) {
     m.hold -= dt;
     if (m.hold > 0) return;
     if (duo.running) {
-      // the batter heading to the striker's end started at the bowler's end, and vice versa
-      m.throwTo = { x: (duo.progress < 0.5) !== duo.returning ? 0 : PITCH, y: 0 };
-      m.speed = THROW_SPEED * traitOf(m.held).throw;
+      aimThrow(m);
       cue(`Throw to the ${m.throwTo.x ? "bowler's" : "striker's"} end!`, '#ef476f');
       tone(700, 980, 0.1);
     } else if (!duo.done && m.settle === undefined) {
       m.settle = 0.8;                  // a short chance to still call a run
     } else if ((m.settle = (m.settle ?? 0.8) - dt) <= 0) {
-      deadBall(duo.done ? `${duo.done} run${duo.done > 1 ? 's' : ''}` : 'No run');
+      if (m.held.role === 'keeper') return deadBall(duo.done ? `${duo.done} run${duo.done > 1 ? 's' : ''}` : 'No run');
+      // nobody is running: lob it back to the keeper
+      m.throwTo = { x: 0, y: 0 }; m.back = true; m.speed = THROW_SPEED; m.thrower = m.held;
     }
     return;
   }
@@ -208,30 +220,43 @@ function stepField(dt) {
     return finishBall(runs === 6 ? 'SIX!' : 'FOUR!');
   }
   m.react -= dt;
-  if (m.react > 0) return;
-  // the two closest fielders chase the ball
-  const near = duo.field.slice().sort((a, b) => dist(a, m) - dist(b, m));
-  for (const f of near.slice(0, 2)) {
-    const d = dist(f, m), step = Math.min(CHASE_SPEED * (duo.rule && duo.rule.chase || 1) * traitOf(f).chase * dt, d);
-    if (d > 0) { f.x += (m.x - f.x) / d * step; f.y += (m.y - f.y) / d * step; }
+  if (!m.started) { m.started = true; for (const f of duo.field) f.start = { x: f.x, y: f.y }; }
+  moveFielders(m, dt);
+  if (m.react > 0 || m.z >= 2.6) return;
+  // whoever it comes to first deals with it
+  const f = duo.field.filter(p => dist(p, m) < reachOf(p, m.bounced)).sort((p, q) => dist(p, m) - dist(q, m))[0];
+  if (!f) return;
+  if (!m.bounced) {
+    if (Math.random() < catchChance(f, m)) { duo.done = 0; return wicket('Caught!'); }
+    // put down: it drops off his hands and has to be picked up
+    m.bounced = true; m.vx *= 0.25; m.vy *= 0.25; m.vz = 1; m.react = 0.4; m.plan = null;
+    cue('Dropped!', '#ff9f1c', 1.6);
+    tone(300, 200, 0.1);
+    return;
   }
-  const f = near[0];
-  if (dist(f, m) < (m.bounced ? 1.6 : 2.8) * traitOf(f).reach && m.z < 2.6) {
-    if (!m.bounced) { duo.done = 0; return wicket('Caught!'); }
-    // a ball that arrives fast can be fumbled: it squirts on and has to be gathered again
-    if (!m.fumbled && Math.hypot(m.vx, m.vy) > 13 && Math.random() < traitOf(f).fumble) {
-      m.fumbled = true; m.vx *= 0.3; m.vy *= 0.3; m.react = 0.35;
-      cue('Fumble! The ball came too fast', '#ff9f1c');
-      return;
-    }
-    m.held = f; m.hold = traitOf(f).hold; m.x = f.x; m.y = f.y; m.z = 1;
-    cue(`Picked up${traitOf(f).name ? ': ' + traitOf(f).name.toLowerCase() : ''}`, '#ff9f1c', 0.8);
-    tone(430, 430, 0.08);
+  // a ball that arrives fast can be fumbled: it squirts on and has to be gathered again
+  if (!m.fumbled && Math.hypot(m.vx, m.vy) > 13 && Math.random() < traitOf(f).fumble) {
+    m.fumbled = true; m.vx *= 0.3; m.vy *= 0.3; m.react = 0.35; m.plan = null;
+    cue('Fumble! The ball came too fast', '#ff9f1c');
+    return;
   }
+  m.held = f; m.hold = traitOf(f).hold; m.x = f.x; m.y = f.y; m.z = 1;
+  cue(`Picked up${traitOf(f).name ? ': ' + traitOf(f).name.toLowerCase() : ''}`, '#ff9f1c', 0.8);
+  tone(430, 430, 0.08);
 }
 
+// to the end the runners are further from: the striker's runner started at the bowler's end, and vice versa
+function aimThrow(m) {
+  m.throwTo = { x: (duo.progress < 0.5) !== duo.returning ? 0 : PITCH, y: 0 };
+  m.speed = THROW_SPEED * traitOf(m.held || m.thrower).throw;
+  m.thrower = m.held || m.thrower; m.back = false;
+}
 function stepThrow(dt) {
-  const m = duo.map, end = m.throwTo, d = dist(m, end), step = (m.speed || THROW_SPEED) * dt;
+  const m = duo.map;
+  // they set off while it was on its way back to the keeper: now it is a throw at the stumps
+  if (m.back && duo.running) { m.thrower = { x: m.x, y: m.y, trait: m.thrower.trait }; m.held = null; aimThrow(m); cue('They are running! Throw to the stumps', '#ef476f'); }
+  backUpThrow(m, dt);
+  const end = m.throwTo, d = dist(m, end), step = (m.speed || THROW_SPEED) * dt;
   if (d > step) {
     m.x += (end.x - m.x) / d * step; m.y += (end.y - m.y) / d * step;
     duo.trail.push({ x: m.x, y: m.y });
@@ -241,10 +266,14 @@ function stepThrow(dt) {
   // stumps broken: anyone still running towards them is out
   if (duo.running) {
     // now and then the throw misses the stumps and runs away for an overthrow
-    if (Math.random() < 0.1) { duo.score += 1; cue('Wild throw: rushed it', '#ff9f1c'); return deadBall('Overthrow! +1'); }
+    if (Math.random() < 0.1) {
+      if (!backedUp(m)) { duo.score += 1; cue('Wild throw: rushed it', '#ff9f1c'); return deadBall('Overthrow! +1'); }
+      cue('Wild throw, but it is backed up', '#7df9d0');
+      return deadBall(`${duo.done} run${duo.done === 1 ? '' : 's'}`);
+    }
     return wicket('Run out!');
   }
-  deadBall(`${duo.done} run${duo.done === 1 ? '' : 's'}`);
+  deadBall(duo.done ? `${duo.done} run${duo.done === 1 ? '' : 's'}` : 'No run');
 }
 
 function wicket(why) {
@@ -270,6 +299,8 @@ function finishBall(why) {
   duo.recent.push(duo.score - before);
   const faced = duo.strikerAtStart ?? duo.striker;
   duo.card[faced].r += duo.score - before; duo.card[faced].b++;
+  duo.stand.r += duo.score - before; duo.stand.b++;
+  duo.marks.push(/^(Bowled|Caught|Run out)/.test(why) ? 'W' : duo.score - before);
   if (/^(Bowled|Caught|Run out)/.test(why)) duo.outEnd = faced;
   commentate(why, before);
   duo.balls++;
@@ -324,11 +355,12 @@ function drawMap() {
   for (const f of duo.field) dot(...at(f), 4, f.role ? '#1d3557' : '#e63946');
   if (duo.map) {
     dot(...at(duo.map), 3 + Math.min(duo.map.z / 4, 4), '#fff');
-    text(`${Math.round(dist(duo.map, CENTRE))} m out, ${duo.map.z.toFixed(1)} m high`, cx, 250, 14, '#14213d');
+    if (!buttonsOn()) text(`${Math.round(dist(duo.map, CENTRE))} m out, ${duo.map.z.toFixed(1)} m high`, cx, 250, 14, '#14213d');
   }
 }
 
 function aimClick() {
+  if (buttonsOn() && !prefs.radar) return false;
   const [x, y, r, from] = buttonsOn() ? [62, 62, 53, 54] : [812, 88, 81, 800];    // the field map's place on screen
   if (Math.hypot(pointer.x - x, pointer.y - y) > r) return false;
   opts.aim = Math.atan2(pointer.y - y, pointer.x - from);

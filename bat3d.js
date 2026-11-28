@@ -12,7 +12,7 @@ const SIM = {
   // radians: bottom of the arc is 0. The bat snaps down out of the backlift, then swings at `rate`,
   // so it reaches the bottom 0.086 s after the press while the timing margins stay the same
   swing: { back: -2.0, snap: -0.7, snapTime: 0.03, rate: 12.5, end: 2.2, lead: 0.086 },
-  crease: { x: [-0.65, 0.2], z: [0.65, 2.1], start: { x: -0.32, z: 1.2 }, speed: 2.8 }
+  crease: { x: [-0.75, 0.3], z: [0.5, 2.4], start: { x: -0.32, z: 1.2 }, speed: 2.8, accel: 45 }
 };
 
 const v3 = {
@@ -86,7 +86,7 @@ const hitsStumps = (b, before) => before > 0 && b.z <= 0 && Math.abs(b.x) < SIM.
 
 // ---------- the batter and his bat ----------
 function newStance() {
-  return { x: SIM.crease.start.x, z: SIM.crease.start.z, aim: { x: 0, y: 0.5 }, swing: null, used: false, pose: null, phi: -0.25 };
+  return { x: SIM.crease.start.x, z: SIM.crease.start.z, vx: 0, vz: 0, walk: 0, aim: { x: 0, y: 0.5 }, swing: null, used: false, pose: null, phi: -0.25 };
 }
 const contactPlane = s => s.z + 0.25;
 
@@ -114,11 +114,16 @@ function startSwing(s) {
 function stepStance(s, dt, ready, move = { x: 0, z: 0 }, footZ = SIM.crease.start.z) {
   const c = SIM.crease;
   if (!s.swing) {
-    if (move.x || move.z) {
-      s.x = clamp(s.x + move.x * c.speed * dt, ...c.x);
-      s.z = clamp(s.z + move.z * c.speed * dt, ...c.z);
-      s.stepped = true;
-    } else if (!s.stepped) s.z += clamp(footZ - s.z, -c.speed * dt, c.speed * dt);
+    // he gathers speed and stops quickly, and walks where the vector points: across, along or both
+    const push = c.accel * dt;
+    const dvx = move.x * c.speed - (s.vx || 0), dvz = move.z * c.speed - (s.vz || 0), need = Math.hypot(dvx, dvz), k = need > push ? push / need : 1;
+    s.vx = (s.vx || 0) + dvx * k; s.vz = (s.vz || 0) + dvz * k;
+    const was = [s.x, s.z];
+    s.x = clamp(s.x + s.vx * dt, ...c.x);
+    s.z = clamp(s.z + s.vz * dt, ...c.z);
+    if (move.x || move.z) s.stepped = true;
+    else if (!s.stepped) s.z += clamp(footZ - s.z, -c.speed * dt, c.speed * dt);
+    s.walk = (s.walk || 0) + Math.hypot(s.x - was[0], s.z - was[1]) * 9;      // how far his feet have shuffled
     s.pose = batPose(s);
     const rest = ready ? SIM.swing.back : -0.25;
     s.phi += clamp(rest - s.phi, -9 * dt, 9 * dt);

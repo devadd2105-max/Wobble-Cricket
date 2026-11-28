@@ -106,21 +106,35 @@ function batter3d(outfit) {
   const p = s.pose || batPose(s), hands = p.hands;
   const reachX = Math.max(-0.14, Math.min(0.2, (hands[0] - s.x) * 0.4)), reachZ = Math.max(-0.15, Math.min(0.2, (hands[2] - s.z) * 0.4));
   const crouch = Math.max(0, 0.75 - p.at[1]) * 0.22;          // he bends his knees to low balls
+  // how far through a front or back foot movement he is
+  const foot_ = s.swing && play3.foot !== 'none' ? ease(Math.min(1, s.swing.t / 0.12)) : 0;
+  const front = play3.foot === 'front' ? foot_ : 0, backward = play3.foot === 'back' ? foot_ : 0;
+  const walking = Math.min(1, Math.hypot(s.vx || 0, s.vz || 0) / SIM.crease.speed);
+  // shoulders and head turn towards where the ball is
+  const seen = ball && ball.three && duo.phase === 'bowl' ? ball : null;
+  const yaw = seen ? clamp(Math.atan2(seen.x - s.x, Math.max(2, seen.z - s.z)) * 1.8, -0.35, 0.45) : 0;
+  const turn = v => [v[0] * Math.cos(yaw) - v[2] * Math.sin(yaw), v[1], v[0] * Math.sin(yaw) + v[2] * Math.cos(yaw)];
+  const shoulders = turn(along), chest = turn(F);
   GL.scaled(SIZE, ANCHOR, () => {
     const hip = u(s.x + reachX * 0.4, 0.92 - crouch - low / 100, s.z + reachZ * 0.4);
     const neck = u(s.x + reachX, 1.47 - crouch * 1.5 - low / 100, s.z + reachZ);
     for (const side of [-1, 1]) {
-      const foot = u(s.x, 0.06, s.z + side * (0.25 + wide)), knee = u(s.x + 0.08, 0.5 - crouch * 0.5, s.z + side * (0.19 + wide * 0.6) + reachZ * 0.2);
+      // side +1 is the leg nearer the bowler: it strides out on the front foot, the other steps back and across
+      const lift = Math.max(0, Math.sin((s.walk || 0) + (side > 0 ? 0 : Math.PI))) * 0.11 * walking;
+      const stepZ = side > 0 ? front * 0.34 : -backward * 0.3, stepX = side < 0 ? backward * 0.12 : front * 0.08;
+      const bend = side > 0 ? front * 0.1 : backward * 0.04;
+      const foot = u(s.x + stepX, 0.06 + lift, s.z + side * (0.25 + wide) + stepZ);
+      const knee = u(s.x + 0.08 + stepX * 0.6, 0.5 - crouch * 0.5 + lift * 0.6 - bend, s.z + side * (0.19 + wide * 0.6) + reachZ * 0.2 + stepZ * 0.65);
       const top = [hip[0] + 7 * side, hip[1], hip[2]];
       tube(top, knee, 8.5, 6.5, outfit.trousers);
       tube(knee, foot, 6.5, 5, outfit.trousers);
       pad(knee, foot, F, along, 1, outfit.pads, true);
       shoe(foot, F, 1, true);
     }
-    torso(hip, neck, along, F, 1.05, outfit, true);
+    torso(hip, neck, shoulders, chest, 1.05, outfit, true);
     const grip = u(...hands), dir = batDir(p, s.phi);
     for (const side of [-1, 1]) {
-      const shoulder = [neck[0] + 15 * side, neck[1] - 5, neck[2]];
+      const shoulder = [neck[0] + 15 * side * shoulders[0], neck[1] - 5, neck[2] + 15 * side * shoulders[2]];
       const elbow = [(shoulder[0] + grip[0]) / 2, (shoulder[1] + grip[1]) / 2 - 10, (shoulder[2] + grip[2]) / 2 + 8];
       const hand = u(hands[0] + dir[0] * 0.05 * side, hands[1] + dir[1] * 0.05 * side, hands[2] + dir[2] * 0.05 * side);
       tube(shoulder, elbow, 6.5, 4.8, outfit.shirt);
@@ -138,7 +152,7 @@ function batter3d(outfit) {
     }
     const head = u(s.x + reachX * 1.1, 1.69 - crouch * 1.5 - low / 100, s.z + reachZ * 1.1);
     tube(neck, head, 4.5, 4.5, skin, 8);
-    head3(head, [0.82, 0, 0.57], [-0.57, 0, 0.82], skin, 1.1, true);       // eyes on the bowler
+    head3(head, turn([0.82, 0, 0.57]), turn([-0.57, 0, 0.82]), skin, 1.1, true);       // eyes on the ball
   });
 }
 
@@ -180,7 +194,7 @@ function batter3(outfit) {
 // A player at (x, z), with a name tag if given
 function person(x, z, outfit, name, swing = 0, scale = 1, options = {}) {
   character(x, z, outfit, { swing, ...options, scale: scale * SIZE });
-  if (name) label3(name, [x, 163 * scale * SIZE, z]);
+  if (name) label3(name, [x, 163 * scale * SIZE, z], options.tag);
 }
 
 function ball3(at, radius = R) {
@@ -363,10 +377,13 @@ function newFrame() { labels = []; GL.begin(); }
 
 // ---------- 1 player ----------
 const behindBowler = () => buttonsOn() ? look([1030, 315, 0], [200, 5, 0]) : look([930, 230, 90], [120, 25, -5]);
+// over the striker's shoulder, a little to the off side, so he and the crease are the main thing and the ball grows as it arrives
+const overShoulder = () => look([-185, 175, 28], [320, 58, 2]);
 const soloCamera = () => aerial ? aerialCamera() : play3.camera === 'broadcast' && !buttonsOn() ? look([930, 230, 90], [120, 25, -5]) : look([-215, 235, 500], [295, 55, -20]);
 function battingCamera(eye, target) {
   if (aerial) return aerialCamera();
   if (play3.camera === 'batter') return look([-190, 178, 40], [300, 30, 2]);
+  if (play3.camera === 'shoulder') return overShoulder();
   if (play3.camera === 'broadcast') return behindBowler();
   look(eye, target);
 }
@@ -401,7 +418,7 @@ draw = function () {
 function duoCamera() {
   if (aerial || !duo || duo.phase !== 'live' || !duo.map) return battingCamera([-230, 250, 550], [310, 55, -20]);
   const m = duo.map, at = fieldWorld(m, 7), mid = [(at[0] + 292) / 2, at[1] / 2, at[2] / 2];
-  const dir = unit({ side: [-0.35, 0.5, 1], batter: [-1, 0.5, 0.15], broadcast: [1, 0.5, 0.15] }[play3.camera]);
+  const dir = unit({ side: [-0.35, 0.5, 1], batter: [-1, 0.5, 0.15], shoulder: [-1, 0.5, 0.15], broadcast: [1, 0.5, 0.15] }[play3.camera]);
   const keep = [at, [0, 0, 0], [585, 0, 0]];
   if (duo.running || duo.progress) { const [a, b] = runnerSpots(); keep.push([a, 90, 38], [b, 90, -38]); }
   for (let d = 800; d < 14000; d *= 1.06) {
@@ -553,7 +570,7 @@ function runnerSpots() {
 
 function drawBatters() {
   const on = duo.striker, off = 1 - on;
-  const kitted = i => ({ pads: true, gloves: true, skin: SKINS[i ? 2 : 0] });
+  const kitted = i => ({ pads: true, gloves: true, skin: SKINS[i ? 2 : 0], tag: buttonsOn() ? 11 : 15 });
   const name = i => batterName(i, duo.cfg.solo ? (i === on ? 'You' : 'Partner') : `P${i + 1}`);
   const moved = duo.running || (['live', 'result', 'over'].includes(duo.phase) && (duo.done || duo.progress));
   const since = FX.now - FX.ended, happy = (duo.phase === 'result' || duo.phase === 'over') && /^(SIX|FOUR)/.test(duo.msg);
@@ -609,6 +626,7 @@ function drawFielders() {
   duo.field.forEach((f, i) => {
     const keeper = f.role === 'keeper';
     if (f.role === 'bowler' && !live) return;              // he is the one bowling
+    if (keeper && !live && play3.camera === 'shoulder' && !replay) return;   // he would stand right in front of the camera
     const s = strideOf(f), running = s.moving > 0;
     const look_ = live && m ? Math.atan2(m.y - f.y, m.x - f.x) : Math.atan2(-f.y, -f.x);
     const o = { face: running ? s.face : look_, skin: SKINS[i % 4], pads: keeper, gloves: keeper };
@@ -656,7 +674,7 @@ function scorebug(c) {
 
 function hud(on) {
   const d = duo.delivery, c = duo.cfg, pads = buttonsOn();
-  const mid = pads ? 450 : 340, top = pads ? 80 : 140, ready = pads ? 'tap the pitch to bowl' : 'click when ready';
+  const mid = pads ? 450 : 340, top = pads ? 52 : 140, ready = pads ? 'tap the pitch to bowl' : 'click when ready';
   if (pads) padHud(c);
   else {
     // the field map, kept small in the corner
@@ -667,7 +685,7 @@ function hud(on) {
     chip(windText(duo.wind), 12, 466, '#ffffff');
     if (duo.rule) text(`Mystery over: ${duo.rule.name}`, 450, 485, 16, '#ffd166');
   }
-  if (duo.phase === 'ready') text(c.solo ? `${c.name || 'Your innings'}: ${ready}` : `${batterName(on, `Player ${on + 1}`)} on strike: ${ready}`, mid, top, 22);
+  if (duo.phase === 'ready') text(c.solo ? `${c.name || 'Your innings'}: ${ready}` : `${batterName(on, `Player ${on + 1}`)} on strike: ${ready}`, mid, top, pads ? 17 : 22);
   if (duo.phase === 'live' && c.fielding) {
     const m = duo.map;
     for (const [end, name_, x] of [[0, "Striker's end", 200], [PITCH, "Bowler's end", 520]]) {
@@ -680,15 +698,15 @@ function hud(on) {
     const said = duo.calls[0] ? 0 : duo.calls[1] ? 1 : -1;
     const waiting = said < 0 ? '' : `${batterName(said, `P${said + 1}`)} says run. ${batterName(1 - said, `Player ${2 - said}`)}?`;
     const danger = !duo.running ? 'Safe in the crease' : duo.map.throwTo ? 'DANGER: throw coming' : duo.map.held ? 'Careful: ball fielded' : 'Ball still loose';
-    text(danger, mid, top + 30, 18);
-    text(duo.running ? `${duo.returning ? 'Going back' : 'Running'}! ${duo.done} done` : waiting || `Run? ${duo.done} done`, mid, top, 28);
+    text(danger, mid, top + (pads ? 20 : 30), pads ? 13 : 18);
+    text(duo.running ? `${duo.returning ? 'Going back' : 'Running'}! ${duo.done} done` : waiting || `Run? ${duo.done} done`, mid, top, pads ? 19 : 28);
     const risk = RISK[runRisk()];
     if (risk) {
       const label_ = `${duo.returning ? 'Getting back' : duo.running ? 'This run' : 'A run now'}: ${risk[0]}`;
       g.font = '800 16px system-ui,sans-serif';
       const w = g.measureText(label_).width + 24;
-      plate(mid - w / 2, top - 54, w, 26, risk[1]);
-      words(label_, mid, top - 35, 16, '#0b1326', 'center');
+      plate(mid - w / 2, top - (pads ? 45 : 54), w, 26, risk[1]);
+      words(label_, mid, top - (pads ? 26 : 35), 16, '#0b1326', 'center');
     }
   }
   if (duo.msg && !/^(SIX|FOUR)!$/.test(duo.msg) && (duo.phase === 'result' || duo.phase === 'over')) text(duo.msg, mid, top, 36);

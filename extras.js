@@ -2,13 +2,14 @@
 // Game feel and match craft: contact feedback, running risk, fielder strengths, field settings,
 // match moments, shot-mastery rewards, last-ball replay and fielding practice.
 
-const prefs = { trail: 'short', guide: true, preset: 'balanced', controls: 'buttons' };
+const prefs = { trail: 'short', guide: true, preset: 'balanced', controls: 'buttons', radar: true };
 try {
   const s = JSON.parse(localStorage.getItem('wobblePrefs')) || {};
   if (['off', 'short', 'long'].includes(s.trail)) prefs.trail = s.trail;
   if (['balanced', 'attacking', 'defensive', 'boundary'].includes(s.preset)) prefs.preset = s.preset;
   if (typeof s.guide === 'boolean') prefs.guide = s.guide;
   if (s.controls === 'aim') prefs.controls = 'aim';
+  if (s.radar === false) prefs.radar = false;
 } catch (e) {}
 // on-screen buttons like a mobile cricket game, or the older move-to-aim
 const buttonsOn = () => prefs.controls !== 'aim';
@@ -157,26 +158,12 @@ function finalOverField() {
 // ---------- running ----------
 const runSeconds = () => RUN_TIME * bat().run * (1 - 0.05 * stat('Running'));
 
-// Look ahead to where and when the fielders will gather the ball. An estimate: it ignores fumbles.
+// Where and when the ball will be gathered, from the fielders' own plan (field.js). An estimate: it ignores fumbles.
 function predictPickup() {
-  const m = duo.map, b = { x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, bounced: m.bounced };
-  const men = duo.field.map(f => ({ x: f.x, y: f.y, f })), dt = 0.05, chase = duo.rule && duo.rule.chase || 1;
-  for (let t = dt; t < 12; t += dt) {
-    if (b.z > 0.05) { b.vx += duo.wind.x * dt; b.vy += duo.wind.y * dt; }
-    b.x += b.vx * dt; b.y += b.vy * dt; b.vz -= 9.8 * dt; b.z += b.vz * dt;
-    if (b.z <= 0) {
-      b.z = 0; b.bounced = true; b.vz = b.vz < -2 ? -b.vz * 0.45 : 0;
-      const k = Math.pow(opts.weather === 'Dew' ? 0.84 : 0.72, dt); b.vx *= k; b.vy *= k;
-    }
-    if (dist(b, CENTRE) >= ropeAt(Math.atan2(b.y, b.x - CENTRE.x))) return { boundary: true, t };
-    if (t < m.react) continue;
-    men.sort((p, q) => dist(p, b) - dist(q, b));
-    for (const p of men.slice(0, 2)) {
-      const d = dist(p, b), s = Math.min(CHASE_SPEED * chase * traitOf(p.f).chase * dt, d);
-      if (d > 0) { p.x += (b.x - p.x) / d * s; p.y += (b.y - p.y) / d * s; }
-    }
-    if (dist(men[0], b) < (b.bounced ? 1.6 : 2.8) * traitOf(men[0].f).reach && b.z < 2.6) return { t, x: men[0].x, y: men[0].y, f: men[0].f, caught: !b.bounced };
-  }
+  const m = duo.map, plan = m.plan || planField(m);
+  const got = plan.gathered;
+  if (got) return { t: Math.max(0, got.t - (m.plan ? duo.clock - m.planned : 0)), x: got.x, y: got.y, f: got.f, caught: got.caught };
+  if (plan.rope < Infinity) return { boundary: true, t: plan.rope };
   return null;
 }
 
@@ -191,7 +178,8 @@ function runRisk() {
     return { x: (p < 0.5) !== duo.returning ? 0 : PITCH, y: 0 };
   };
   let ball_;
-  if (m.throwTo) ball_ = dist(m, m.throwTo) / (m.speed || THROW_SPEED);
+  if (m.throwTo && m.back) ball_ = dist(m, endAfter(0)) / THROW_SPEED;
+  else if (m.throwTo) ball_ = dist(m, m.throwTo) / (m.speed || THROW_SPEED);
   else if (m.held) ball_ = Math.max(0, m.hold) + dist(m.held, endAfter(Math.max(0, m.hold))) / (THROW_SPEED * traitOf(m.held).throw);
   else {
     const p = predictPickup();
