@@ -1,11 +1,14 @@
 'use strict';
 const cv = document.getElementById('c'), g = cv.getContext('2d');
 const W = 900, H = 500, GROUND = 440, GRAV = 900, R = 7, STEPS = 10;
+const slider = document.getElementById('fielders'), countLabel = document.getElementById('count');
 const STUMP = { x: 80, top: 370, w: 18 };
 const BAT = { grip: 28, from: 8, len: 78, width: 7 };
 
 let state = 'title', score = 0, best = 0, msg = '', wait = 0, balls = 0;
-try { best = Number(localStorage.getItem('wobbleBest')) || 0; } catch (e) {}
+let fielderCount = 3;
+const bestKey = () => fielderCount === 3 ? 'wobbleBest' : 'wobbleBest' + fielderCount; // one best per setting
+function loadBest() { best = 0; try { best = Number(localStorage.getItem(bestKey())) || 0; } catch (e) {} }
 
 const mouse = { x: 190, y: 420 };
 let angle = 1.3, spin = 0;               // bat angle (radians) and angular speed
@@ -60,8 +63,9 @@ function newBall() {
 
 function placeFielders() {
   fielders = [];
-  for (let i = 0; i < 3; i++) {
-    fielders.push({ x: 390 + i * 160 + Math.random() * 90, y: 130 + Math.random() * 240, r: 26 });
+  const gap = 480 / (fielderCount || 1);   // one column each, so they spread out
+  for (let i = 0; i < fielderCount; i++) {
+    fielders.push({ x: 380 + (i + 0.2 + Math.random() * 0.6) * gap, y: 130 + Math.random() * 240, r: 26 });
   }
 }
 
@@ -69,7 +73,12 @@ function start() { score = 0; balls = 0; msg = ''; placeFielders(); state = 'pla
 
 function out(why) {
   state = 'over'; msg = why; wait = 0.8;
-  if (score > best) { best = score; try { localStorage.setItem('wobbleBest', best); } catch (e) {} }
+  if (score > best) { best = score; try { localStorage.setItem(bestKey(), best); } catch (e) {} }
+}
+
+function setFielders() {
+  fielderCount = Number(slider.value); countLabel.textContent = fielderCount;
+  loadBest(); score = 0; ball = null; msg = ''; state = 'title'; placeFielders();
 }
 
 function endBall(runs, text) {
@@ -177,6 +186,9 @@ cv.addEventListener('pointerdown', e => {
   aim(e);
   if (state === 'title' || (state === 'over' && wait <= 0)) start();
 });
+
+slider.addEventListener('input', setFielders);
+setFielders();
 
 let last = 0;
 function loop(t) {
