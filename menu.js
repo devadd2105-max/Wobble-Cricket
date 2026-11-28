@@ -58,6 +58,7 @@
     STATS.forEach((name, i) => {
       const level = save.stats[i], cost = 40 * (level + 1);
       const b = make('button', level >= 5 ? `${name} max` : `${name} ${level}/5 (${cost})`, r, () => {
+        if (save.coins < cost || save.stats[i] !== level) return;
         save.coins -= cost; save.stats[i]++; store(); shop();
       });
       b.disabled = level >= 5 || save.coins < cost;
@@ -81,7 +82,7 @@
   window.shareChallenge = function () {
     const c = duo.cfg, mine = duo.score;
     if (c.target) return;              // the chaser has nothing to send on
-    const url = `${location.origin}${location.pathname}?seed=${c.seed}&overs=${c.overs}&target=${mine + 1}&f=${fielderCount}`;
+    const url = `${location.origin}${location.pathname}?seed=${c.seed}&overs=${c.overs}&target=${mine + 1}&f=${fielderCount}&g=${$('venue').value}&w=${opts.weather}`;
     $('share').hidden = false;
     $('link').value = url;
   };
@@ -94,10 +95,14 @@
     $('p2').hidden = !!solo;
     $('runs').hidden = !inMatch;
     $('help').hidden = !inMatch || !!solo;
-    if (solo && inMatch) { $('duo').className = ''; $('careerBtn').className = 'on'; } else $('careerBtn').className = '';
+    const quick = duo && duo.cfg.quick;
+    $('quick').className = quick && inMatch ? 'on' : '';
+    if (solo && inMatch) { $('duo').className = ''; $('careerBtn').className = quick ? '' : 'on'; } else $('careerBtn').className = '';
   }
   window.menuLayout = layout;
 
+  const quick = () => play({ quick: true, name: 'Bat until you are out', wickets: 1 });
+  $('quick').addEventListener('click', quick);
   $('solo').addEventListener('click', () => { $('career').hidden = true; layout(false); });
   $('duo').addEventListener('click', () => { $('career').hidden = true; layout(true); $('p2').hidden = false; });
   $('careerBtn').addEventListener('click', () => { setMode('solo'); layout(false); shop(); });
@@ -124,6 +129,15 @@
   const setVenue = key => { venue = VENUES[key] || VENUES.lords; $('venue').value = VENUES[key] ? key : 'lords'; try { localStorage.setItem('wobbleVenue', key); } catch (e) {} };
   $('venue').addEventListener('change', e => setVenue(e.target.value));
   setVenue(chosen);
+  [0, 1].forEach(p => {
+    const list = $('kit' + p);
+    KITS.forEach((k, i) => { make('option', k.name, list).value = i; });
+    list.value = wearing[p];
+    list.addEventListener('change', e => {
+      wearing[p] = +e.target.value;
+      try { localStorage.setItem('wobbleKits', JSON.stringify(wearing)); } catch (err) {}
+    });
+  });
   $('aerial').addEventListener('click', () => { aerial = !aerial; $('aerial').textContent = aerial ? 'Back to batting' : 'View ground'; });
 
   // One thumb: drag on the pad to move the bat
@@ -145,5 +159,9 @@
   const q = new URLSearchParams(location.search);
   const num = (key, lo, hi) => { const n = Number(q.get(key)); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
   const seed = num('seed', 0, 1e9), overs = num('overs', 1, 5), target = num('target', 1, 999), f = num('f', 0, 9);
-  if (seed !== null && overs && target && f !== null) challenge(overs, seed, target, f);
+  if (seed !== null && overs && target && f !== null) {
+    if (Object.prototype.hasOwnProperty.call(VENUES, q.get('g'))) { venue = VENUES[q.get('g')]; $('venue').value = q.get('g'); }
+    if (['Clear', 'Overcast', 'Dew'].includes(q.get('w'))) { opts.weather = q.get('w'); $('weather').value = opts.weather; }
+    challenge(overs, seed, target, f);
+  } else quick();
 })();

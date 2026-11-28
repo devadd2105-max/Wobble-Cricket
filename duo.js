@@ -3,18 +3,19 @@
 // Field units are metres. The striker's stumps are at (0,0), the bowler's at (20,0).
 const PITCH = 20, ROPE = 65, CENTRE = { x: 10, y: 0 };
 const RUN_TIME = 1.45, WICKETS = 3, THROW_SPEED = 30, CHASE_SPEED = 6.5;
-const COLOURS = ['#f8f9fa', '#ffb703'];
 const NEAR_X = 105, FAR_X = 640;     // on-screen crease positions
+const REACH = 18, REACH_SPEED = 70, STUMP_HALF = 11;
+let swingZ = 0;                       // how far the batter has moved across
 const DELIVERIES = [
   // type, bowler, speed range (km/h), where it pitches, sideways kick after bounce
-  { name: 'Good length', kind: 'Pacer', kmh: [130, 148], pitch: [250, 330], skid: 1, kick: 1 },
+  { name: 'Good length', kind: 'Pacer', kmh: [130, 148], pitch: [250, 330], skid: 1, kick: 1, seam: 6 },
   { name: 'Yorker', kind: 'Pacer', kmh: [132, 150], pitch: [140, 175], skid: 1, kick: 1 },
   { name: 'Bouncer', kind: 'Pacer', kmh: [128, 145], pitch: [450, 520], skid: 1, kick: 1.15 },
-  { name: 'Off break', kind: 'Spinner', kmh: [80, 95], pitch: [230, 320], skid: 1.25, kick: 1 },
-  { name: 'Leg break', kind: 'Spinner', kmh: [75, 90], pitch: [230, 320], skid: 0.75, kick: 1.2 },
-  { name: 'Flighted', kind: 'Spinner', kmh: [68, 80], pitch: [260, 360], skid: 0.85, kick: 1.1 },
-  { name: 'Outswinger', kind: 'Pacer', kmh: [128, 142], pitch: [240, 320], skid: 1, kick: 1, swing: -220 },
-  { name: 'Inswinging yorker', kind: 'Pacer', kmh: [132, 146], pitch: [140, 175], skid: 1, kick: 1, swing: 220 },
+  { name: 'Off break', kind: 'Spinner', kmh: [80, 95], pitch: [230, 320], skid: 1.25, kick: 1, turn: -14 },
+  { name: 'Leg break', kind: 'Spinner', kmh: [75, 90], pitch: [230, 320], skid: 0.75, kick: 1.2, turn: 15 },
+  { name: 'Flighted', kind: 'Spinner', kmh: [68, 80], pitch: [260, 360], skid: 0.85, kick: 1.1, turn: -9 },
+  { name: 'Outswinger', kind: 'Pacer', kmh: [128, 142], pitch: [240, 320], skid: 1, kick: 1, swing: -220, air: 90 },
+  { name: 'Inswinging yorker', kind: 'Pacer', kmh: [132, 146], pitch: [140, 175], skid: 1, kick: 1, swing: 220, air: -90 },
   { name: 'Slower bouncer', kind: 'Pacer', kmh: [100, 112], pitch: [430, 500], skid: 1, kick: 1.15 }
 ];
 
@@ -22,7 +23,8 @@ let duo = null;
 const rand = (a, b) => a + Math.random() * (b - a);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-function fieldSpots(n) {
+function fieldSpots(n, rng = Math.random) {
+  const rand = (a, b) => a + rng() * (b - a);
   const list = [];
   for (let i = 0; i < n; i++) {
     const a = (i + 0.5) / n * Math.PI * 2 + rand(-0.25, 0.25), r = i % 2 ? rand(20, 32) : rand(38, 56);
@@ -43,11 +45,13 @@ function duoNew(cfg = {}) {
 // Get ready for the next delivery
 function duoReset() {
   duo.map = null; duo.trail = []; duo.progress = 0; duo.running = false; duo.target = 0; duo.done = 0;
-  duo.calls = [0, 0]; duo.delivery = null; ball = null; duo.shot = null;
+  duo.calls = [0, 0]; duo.delivery = null; ball = null; duo.shot = null; swingZ = 0;
   duo.zone = Math.random() * Math.PI * 2 - Math.PI;
-  duo.returning = false; duo.dived = false;
-  duo.field = fieldSpots(fielderCount);
-  setField();
+  duo.returning = false; duo.dived = false; duo.clock = 0; duo.tapAt = -9;
+  const c = duo.cfg;
+  duo.fewest = Math.min(duo.fewest ?? 9, fielderCount);
+  duo.field = fieldSpots(fielderCount, c.challenge ? mulberry(c.seed + 101 + duo.balls) : Math.random);
+  if (!c.challenge) setField();
   syncButtons();
 }
 
@@ -73,7 +77,8 @@ function release() {
   const d = duo.delivery;
   const pace = 280 + (d.speed - 68) * 3.6;
   const bounceX = d.bounceAt, x = 640, y = 270, t = (x - bounceX) / pace;
-  ball = { x, y, vx: -pace, vy: (GROUND - R - y - 0.5 * GRAV * t * t) / t, hit: false, bounced: false, cool: 0 };
+  const z = 22, line = d.line || 0, air = d.air || 0;       // z is the line: + is the off side
+  ball = { x, y, vx: -pace, vy: (GROUND - R - y - 0.5 * GRAV * t * t) / t, z, vz: (line - z - 0.5 * air * t * t) / t, az: air, hit: false, bounced: false, cool: 0 };
   duo.phase = 'bowl';
 }
 
@@ -81,14 +86,23 @@ function release() {
 function stepDelivery(dt) {
   ball.vy += (GRAV + (ball.bounced ? 0 : duo.delivery.swing * Math.sin(ball.x / 90))) * dt;
   ball.x += ball.vx * dt; ball.y += ball.vy * dt;
-  collideBat(dt);
+  if (!ball.bounced) ball.vz = (ball.vz || 0) + (ball.az || 0) * dt;
+  ball.z = (ball.z || 0) + (ball.vz || 0) * dt;
+  // the batter reaches across to the line, but late movement can beat him
+  if (ball.x < 520) swingZ += Math.max(-REACH_SPEED * dt, Math.min(REACH_SPEED * dt, Math.max(-REACH, Math.min(REACH, ball.z)) - swingZ));
+  if (Math.abs(ball.z - swingZ) < 12) collideBat(dt);
   if (ball.hit) return launch();
   if (ball.y > GROUND - R) {
     ball.y = GROUND - R; ball.vy *= -0.62 * duo.delivery.kick;
-    if (!ball.bounced) ball.vx *= duo.delivery.skid;
+    if (!ball.bounced) {
+      ball.vx *= duo.delivery.skid;
+      // off the pitch it heads for its line at the batter, moved sideways by any turn or seam
+      const target = Math.max(-26, Math.min(26, (duo.delivery.line || 0) + (duo.delivery.deviate || 0)));
+      ball.vz = (target - (ball.z || 0)) / Math.max(0.08, (ball.x - 200) / -ball.vx);
+    }
     ball.bounced = true;
   }
-  if (ball.x < STUMP.x + STUMP.w + R && ball.x > STUMP.x - R && ball.y > STUMP.top - R) return wicket('Bowled!');
+  if (ball.x < STUMP.x + STUMP.w + R && ball.x > STUMP.x - R && ball.y > STUMP.top - R && Math.abs(ball.z) < STUMP_HALF + R) return wicket('Bowled!');
   if (ball.x < -R) return deadBall('Missed: dot ball');
 }
 
@@ -108,13 +122,14 @@ function launch() {
 
 function call(player, n) {
   if (!duo || mode !== 'duo' || duo.phase !== 'live' || duo.returning) return;
+  if (duo.running && duo.clock - duo.tapAt < 0.4) return;   // a double tap is one call
   duo.calls[player] = n;
   const [a, b] = duo.calls;
   if (duo.cfg.solo || (a && b)) {     // both agreed: if they differ, take the safer number
     const more = duo.cfg.solo ? n : Math.min(a, b);
     // calling again while running adds to the plan, up to three more
     duo.target = duo.running ? Math.min(duo.target + more, duo.done + 3) : duo.done + more;
-    duo.running = true; duo.calls = [0, 0];
+    duo.running = true; duo.calls = [0, 0]; duo.tapAt = duo.clock;
   }
   syncButtons();
 }
@@ -136,6 +151,7 @@ function stepRunning(dt) {
 
 function stepField(dt) {
   const m = duo.map;
+  duo.clock += dt;
   stepRunning(dt);
   if (m.throwTo) return stepThrow(dt);
   if (m.held) {
@@ -211,7 +227,7 @@ function deadBall(why) { duo.score += duo.done; finishBall(why); }
 function finishBall(why) {
   const before = duo.before || 0;
   duo.before = duo.score;
-  if (duo.rule && duo.rule.offOnly && duo.map && duo.map.y > 0 && duo.score > before) { duo.score = before; why = 'Leg side: no runs'; }
+  if (duo.rule && duo.rule.offOnly && duo.map && duo.map.y < 0 && duo.score > before) { duo.score = before; why = 'Leg side: no runs'; }
   if (duo.map) {
     const runs = duo.score - before;
     duo.wheel.push({ x: duo.map.x, y: duo.map.y, runs });
@@ -233,6 +249,7 @@ function finishBall(why) {
 
 function duoUpdate(dt) {
   if (!duo) return;
+  if (duo.phase !== 'bowl') swingZ *= Math.pow(0.02, dt);
   const h = dt / STEPS;
   for (let i = 0; i < STEPS; i++) {
     stepBody(h); stepBat(h);
@@ -269,13 +286,15 @@ function drawMap() {
 }
 
 function aimClick() {
-  if (Math.hypot(pointer.x - 780, pointer.y - 120) > 112) return false;
-  opts.aim = Math.atan2(pointer.y - 120, pointer.x - 763);
+  if (Math.hypot(pointer.x - 812, pointer.y - 88) > 81) return false;
+  opts.aim = Math.atan2(pointer.y - 88, pointer.x - 800);
   return true;
 }
 
 const runButtons = () => Array.from(document.querySelectorAll('button[data-p]'));
 function syncButtons() {
+  // the run buttons appear once the ball has been hit
+  document.getElementById('runs').classList.toggle('waiting', !duo || duo.phase !== 'live');
   for (const b of runButtons()) {
     b.disabled = !duo || duo.phase !== 'live';
     b.className = duo && duo.calls[+b.dataset.p] === +b.dataset.n ? 'on' : '';
@@ -296,7 +315,10 @@ addEventListener('keydown', e => { if ((e.key === '3' || e.key === '8') && !e.re
 el('solo').addEventListener('click', () => setMode('solo'));
 el('duo').addEventListener('click', () => setMode('duo'));
 el('fielders').addEventListener('input', () => { // game.js updates the count first
-  if (duo && duo.phase === 'ready') duo.field = fieldSpots(fielderCount);
+  if (duo && duo.phase === 'ready') {
+    duo.fewest = duo.balls ? Math.min(duo.fewest, fielderCount) : fielderCount;
+    duo.field = fieldSpots(fielderCount);
+  }
 });
 for (const b of runButtons()) b.addEventListener('pointerdown', () => call(+b.dataset.p, +b.dataset.n));
 addEventListener('keydown', e => {

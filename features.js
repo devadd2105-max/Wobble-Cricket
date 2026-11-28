@@ -21,7 +21,7 @@ function newWind(rng = Math.random) { const a = rng() * Math.PI * 2, s = rng() *
 const windText = w => {
   const speed = Math.hypot(w.x, w.y);
   if (speed < 0.5) return 'Wind: calm';
-  const way = Math.abs(w.x) > Math.abs(w.y) ? (w.x > 0 ? 'down the ground' : 'behind') : (w.y > 0 ? 'towards leg' : 'towards off');
+  const way = Math.abs(w.x) > Math.abs(w.y) ? (w.x > 0 ? 'down the ground' : 'behind') : (w.y > 0 ? 'towards off' : 'towards leg');
   return `Wind: ${speed > 3 ? 'strong' : 'light'}, ${way}`;
 };
 

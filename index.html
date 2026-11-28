@@ -6,36 +6,54 @@
 <title>Wobble Cricket</title>
 <style>
   body{margin:0;background:#14213d;color:#fff;font-family:system-ui,sans-serif;text-align:center}
-  canvas{width:min(100vw - 350px,max(900px,(100vh - 130px)*1.8));touch-action:none;border-radius:8px;cursor:crosshair}
+  canvas{width:min(100vw - 200px,(100vh - 80px)*1.8);min-width:320px;max-width:99vw;touch-action:none;border-radius:8px;cursor:crosshair}
   .bar{display:flex;gap:16px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px}
   button{font:600 16px system-ui,sans-serif;padding:10px 16px;border:0;border-radius:6px;cursor:pointer;touch-action:manipulation;background:#eee;color:#111}
   button.on{background:#e9c46a}
   button:disabled{opacity:.55;cursor:default}
   #pad{height:34vh;margin:8px;border:2px dashed #e9c46a;border-radius:12px;touch-action:none;user-select:none}
-  h1{font-size:22px;margin:6px}
-  #runs{position:fixed;left:0;right:0;bottom:0;margin:0;padding:10px;justify-content:space-between;align-items:flex-end;pointer-events:none;z-index:2}
+  h1{display:none}
+  #runs{position:fixed;left:0;right:0;bottom:0;margin:0;padding:4px;justify-content:space-between;align-items:flex-end;pointer-events:none;z-index:2}
   #runs>span{display:flex;flex-direction:column;gap:8px;pointer-events:auto;background:rgba(10,20,40,.85);padding:8px;border-radius:10px;font-weight:700}
   #p2{margin-left:auto}
-  #runs button{font-size:17px;padding:14px 12px}
-  @media (max-width:1100px),(max-height:500px){canvas{width:99vw;max-width:calc((100vh - 60px)*1.8)}}
-  body{padding-bottom:240px}
+  #runs button{font-size:14px;padding:12px 6px;max-width:106px}
+  @media (max-width:1000px){canvas{width:99vw;max-width:calc((100vh - 60px)*1.8)}}
+  @media (max-height:500px){
+    canvas{width:min(100vw - 270px,(100vh - 105px)*1.8)}
+    #runs{padding:4px}
+    #runs>span{padding:5px;gap:5px;font-size:12px}
+    #runs button{font-size:13px;padding:11px 6px;max-width:112px}
+  }
+  #runs.waiting{visibility:hidden}
+  summary{cursor:pointer;font-weight:600;margin:4px}
+  .bar{gap:10px;margin:5px}
+  .bar button{font-size:14px;padding:8px 12px}
+  body{padding-bottom:200px}
   [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <h1>Wobble Cricket</h1>
 <div class="bar">
-  <button id="solo" class="on">1 player</button>
+  <button id="quick" class="on">1 player</button>
+  <button id="solo">Classic</button>
   <button id="duo">2 players</button>
   <button id="careerBtn">Career</button>
   <button id="sound">Sound off</button>
   <label>Fielders: <input id="fielders" type="range" min="0" max="9" value="3"> <b id="count">3</b></label>
 </div>
+<details id="settings">
+<summary>Ground, camera and kits</summary>
 <div class="bar">
   <label>Ground <select id="venue"></select></label>
   <button id="aerial">View ground</button>
-  <label>Camera <select id="camera"><option value="side">Side</option><option value="batter">Behind batter</option><option value="broadcast">Broadcast</option></select></label>
+  <label>Camera <select id="camera"><option value="side">Angled</option><option value="batter">Behind batter</option><option value="broadcast">Broadcast</option></select></label>
 </div>
+<div class="bar">
+  <label>Player 1 kit <select id="kit0"></select></label>
+  <label>Player 2 kit <select id="kit1"></select></label>
+</div>
+</details>
 <div id="career" hidden></div>
 <div class="bar" id="share" hidden>Send this to your friend: <input id="link" readonly size="50" onfocus="this.select()"></div>
 <canvas id="c" width="900" height="500"></canvas>
@@ -52,13 +70,15 @@
   <span id="p2">Player 2 <button data-p="1" data-n="1">Run 1 [9]</button> <button data-p="1" data-n="2">Run 2 [0]</button> <button data-c>Cancel / Dive [8]</button></span>
 </div>
 <div id="pad" hidden>Drag here to swing. Tap to bowl.</div>
-<p>Move the mouse (or drag) to swing. Click or tap to start. Protect your stumps and avoid the fielders.</p>
+<p>Move the mouse (or drag) to swing. Click or tap to start. Protect your stumps and find the gaps.</p>
 <p id="help" hidden>The player on strike holds the mouse. To run, <b>both</b> players must press a run button.</p>
 <script src="game.js"></script>
 <script src="duo.js"></script>
 <script src="career.js"></script>
 <script src="venues.js"></script>
 <script src="features.js"></script>
+<script src="gl.js"></script>
+<script src="players.js"></script>
 <script src="render3d.js"></script>
 <script src="menu.js"></script>
 </body>

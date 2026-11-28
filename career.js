@@ -15,8 +15,8 @@ const GROUNDS = [
 const SHOTS = [
   { name: 'Drive', window: 1, power: 1 },
   { name: 'Scoop', window: 0.6, power: 1.1, angle: Math.PI, loft: 0.75 },
-  { name: 'Reverse sweep', window: 0.6, power: 1.12, angle: -2.2, loft: 0.3 },
-  { name: 'Helicopter', window: 0.5, power: 1.25, angle: 0.55, loft: 0.65 }
+  { name: 'Reverse sweep', window: 0.6, power: 1.12, angle: 2.2, loft: 0.3 },
+  { name: 'Helicopter', window: 0.5, power: 1.25, angle: -0.55, loft: 0.65 }
 ];
 const SCENARIOS = [
   { name: '36 off 12 against yorkers', target: 36, overs: 2, wickets: 3, only: ['Yorker', 'Inswinging yorker', 'Good length'] },
@@ -31,7 +31,15 @@ const SQUAD = [
 const TEAMS = ['Harbour Hawks', 'Hill Tigers', 'River Kites', 'Metro Comets', 'Island Storm'];
 
 const save = { coins: 0, stats: [0, 0, 0, 0], bats: [0], bat: 0, grounds: [0], ground: 0 };
-try { Object.assign(save, JSON.parse(localStorage.getItem('wobbleCareer')) || {}); } catch (e) {}
+// Only accept values that make sense; anything damaged keeps its default
+try {
+  const s = JSON.parse(localStorage.getItem('wobbleCareer')) || {};
+  const whole = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+  if (whole(s.coins, 1e7)) save.coins = s.coins;
+  if (Array.isArray(s.stats)) save.stats = save.stats.map((d, i) => whole(s.stats[i], 5) ? s.stats[i] : d);
+  if (Array.isArray(s.bats)) save.bats = [...new Set([0, ...s.bats.filter(i => whole(i, BATS.length - 1))])];
+  if (save.bats.includes(s.bat)) save.bat = s.bat;
+} catch (e) {}
 const store = () => { try { localStorage.setItem('wobbleCareer', JSON.stringify(save)); } catch (e) {} };
 
 const opts = { aim: 0, loft: false, shot: 0, weather: 'Clear', sound: false };
@@ -49,12 +57,12 @@ function mulberry(seed) {
 
 // A stat level for whoever is batting now
 function stat(name) {
-  if (!duo || !duo.cfg.solo) return 0;
+  if (!duo || !duo.cfg.solo || duo.cfg.quick) return 0;
   const own = save.stats[STATS.indexOf(name)] || 0;
   const mate = duo.cfg.squad ? duo.cfg.squad[Math.min(duo.wickets, duo.cfg.squad.length - 1)][name] || 0 : 0;
   return own + mate;
 }
-const bat = () => (duo && duo.cfg.solo ? BATS[save.bat] : BATS[0]);
+const bat = () => (duo && duo.cfg.solo && !duo.cfg.quick ? BATS[save.bat] : BATS[0]);
 
 // The bowler plans: set-up balls, and slower bouncers if you keep slogging
 function chooseDelivery() {
@@ -74,6 +82,9 @@ function chooseDelivery() {
   const between = ([a, b]) => a + rng() * (b - a);
   const wear = Math.min(1, (c.wear || 0) + duo.balls / 90);
   return { ...pick, speed: Math.round(between(pick.kmh) * ramp), bounceAt: between(pick.pitch),
+    line: (rng() * 2 - 1) * 17,
+    deviate: (pick.turn || 0) * (1 + (rng() - 0.5) * wear) + (pick.seam || 0) * (rng() - 0.5) * 2 * (1 + wear),
+    air: (pick.air || 0) * (opts.weather === 'Overcast' ? 1.6 : 1),
     kick: pick.kick * (1 + (rng() - 0.5) * wear * 0.6),
     skid: pick.skid * (pick.kind === 'Spinner' ? 1 + (rng() - 0.5) * wear : 1),
     swing: (pick.swing || 0) + (opts.weather === 'Overcast' && pick.kind === 'Pacer' ? (rng() - 0.5) * 500 : 0) };
@@ -85,12 +96,14 @@ function shotFrom(hit) {
   const grip = GRIPS[play3.grip], intent = INTENT[play3.intent];
   const window = 75 * bat().window * shot.window * grip.window * intent.window * footFactor() * (1 + 0.12 * stat('Timing'));
   const early = (hit.x - 215) / window;
-  const off = Math.abs(early) * 0.7 + Math.abs((hit.t ?? 0.7) - 0.7) * 0.8;
+  const across = Math.abs((hit.z || 0) - (typeof swingZ === 'number' ? swingZ : 0));   // not quite to the line
+  const off = Math.abs(early) * 0.7 + Math.abs((hit.t ?? 0.7) - 0.7) * 0.8 + Math.max(0, across - 3) / 25;
   const quality = Math.max(0, Math.min(1, 1.15 - off));
   const swingSpeed = Math.min(1, Math.hypot(hit.vx, hit.vy) / 1100);
   const wobble = (1 - quality) * 0.7 / (1 + 0.2 * stat('Composure'));
   const power = bat().power * grip.power * intent.power * (1 + 0.05 * stat('Power'));
-  let dir = (shot.angle ?? opts.aim) + early * 0.4 + (Math.random() - 0.5) * wobble;
+  // a ball outside off tends to go to the off side, one on the pads to leg
+  let dir = (shot.angle ?? opts.aim + (hit.z || 0) / 60) + early * 0.4 + (Math.random() - 0.5) * wobble;
   let speed = (11 + 17 * swingSpeed) * (0.65 + 0.35 * quality) * power * shot.power;
   let lift = shot.loft ?? (opts.loft ? 0.62 : -0.15);
   let label = quality > 0.8 ? 'Sweet spot' : quality > 0.45 ? 'Good' : 'Mistimed';
@@ -101,6 +114,8 @@ function shotFrom(hit) {
   if (quality < 0.15) {                  // a thin edge to the keeper or slips
     label = 'Edge'; dir = Math.PI + (Math.random() - 0.5) * 0.9; speed = 14; lift = 0.2;
   }
+  const risky = opts.shot > 0 || play3.intent === 'power';
+  if (risky && quality < 0.7) { label = quality < 0.3 ? 'Edge' : 'Mistimed'; speed = Math.min(speed, 13); lift = 1.05; dir = quality < 0.6 ? Math.PI + (dir % 0.5) : dir % 0.5; }
   return { dir, speed: Math.min(speed, 34), lift, quality, label };
 }
 
@@ -138,6 +153,12 @@ function commentate(why, before) {
 
 function matchResult() {
   const c = duo.cfg;
+  if (c.quick) {
+    const key = 'wobbleQuick' + Math.min(duo.fewest, fielderCount);
+    let top = 0;
+    try { top = Number(localStorage.getItem(key)) || 0; localStorage.setItem(key, Math.max(top, duo.score)); } catch (e) {}
+    return duo.score > top ? `New best: ${duo.score}` : `Out for ${duo.score}. Best ${top}`;
+  }
   if (c.solo) { save.coins += duo.score + duo.bonus; store(); }
   if (c.survive) return duo.wickets < c.wickets ? 'You survived!' : 'Bowled out';
   if (c.target) {

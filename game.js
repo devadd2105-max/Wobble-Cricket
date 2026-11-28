@@ -174,10 +174,26 @@ cv.addEventListener('pointerdown', e => {
 slider.addEventListener('input', setFielders);
 setFielders();
 
-let last = 0;
-function loop(t) {
-  const dt = Math.min((t - last) / 1000 || 0, 1 / 30);
-  last = t;
-  if (mode === 'duo') { duoUpdate(dt); duoDraw(); } else { update(dt); draw(); } requestAnimationFrame(loop);
+// Physics always advances in 1/60 s steps, so every screen refresh rate plays the same
+const TICK = 1 / 60;
+let last = 0, owed = 0;
+function tickReset() { owed = 0; }
+function tick(dt) {
+  owed += dt;
+  while (owed > TICK - 1e-6) {
+    if (mode === 'duo') duoUpdate(TICK); else update(TICK);
+    owed -= TICK;
+  }
 }
-requestAnimationFrame(loop);
+let slow = 0;                       // smoothed time between frames, in ms
+function loop(t) {
+  const gap = t - last;
+  if (last && gap < 250) slow = slow ? slow * 0.95 + gap * 0.05 : gap;
+  if (slow > 40 && GL.ok && !GL.isLow()) GL.setLow(true);
+  tick(Math.min((t - last) / 1000 || 0, 0.1));    // a hidden tab never fast-forwards the match
+  last = t;
+  if (mode === 'duo') duoDraw(); else draw();
+  requestAnimationFrame(loop);
+}
+// start once every script has loaded, so the first frame cannot arrive too early
+addEventListener('load', () => requestAnimationFrame(loop));
