@@ -6,7 +6,8 @@
 <title>Wobble Cricket</title>
 <style>
   body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#24406e,#0b1326 70%) fixed;color:#fff;font-family:system-ui,sans-serif;text-align:center}
-  canvas{box-shadow:0 10px 40px rgba(0,0,0,.55);width:min(100vw - 276px,(100vh - 80px)*1.8);min-width:320px;max-width:99vw;touch-action:none;border-radius:8px;cursor:crosshair}
+  #stage{position:relative;margin:0 auto;container-type:inline-size;width:min(100vw - 276px,(100vh - 80px)*1.8);min-width:320px;max-width:99vw;user-select:none;-webkit-user-select:none}
+  canvas{display:block;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.55);touch-action:none;border-radius:8px;cursor:crosshair}
   .bar{display:flex;gap:16px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px}
   button{font:600 16px system-ui,sans-serif;padding:10px 16px;border:0;border-radius:6px;cursor:pointer;touch-action:manipulation;background:#eee;color:#111}
   button.on{background:#e9c46a}
@@ -17,9 +18,9 @@
   #runs>span{display:flex;flex-direction:column;gap:8px;pointer-events:auto;background:rgba(10,20,40,.85);padding:8px;border-radius:10px;font-weight:700}
   #p2{margin-left:auto}
   #runs button{font-size:14px;padding:12px 6px;max-width:106px}
-  @media (max-width:1000px){canvas{width:99vw;max-width:calc((100vh - 60px)*1.8)}}
+  @media (max-width:1000px){#stage{width:99vw;max-width:calc((100vh - 60px)*1.8)}}
   @media (max-height:500px){
-    canvas{width:min(100vw - 270px,(100vh - 105px)*1.8)}
+    #stage{width:min(100vw - 270px,(100vh - 105px)*1.8)}
     #runs{padding:4px}
     #runs>span{padding:5px;gap:5px;font-size:12px}
     #runs button{font-size:13px;padding:11px 6px;max-width:112px}
@@ -36,6 +37,68 @@
   #pause>div{background:#14213d;border-radius:12px;padding:18px 24px;max-width:92vw;max-height:92vh;overflow:auto}
   #pause ul{text-align:left;line-height:1.6;padding-left:18px;margin-bottom:0}
   #coach b{background:#e9c46a;color:#111;border-radius:6px;padding:8px 12px}
+  /* on-screen controls, placed in the 900 x 500 picture (1cqw = 9 of its pixels) */
+  #pads{position:absolute;inset:0;pointer-events:none;color:#fff;font-weight:800}
+  #pads button,#pads .touch{position:absolute;pointer-events:auto;touch-action:none;margin:0;padding:0;font:800 1.45cqw/1.15 system-ui,sans-serif;color:#fff}
+  #pads .round{width:7.4cqw;height:7.4cqw;border-radius:50%;background:rgba(10,24,48,.82);border:.3cqw solid rgba(200,225,255,.65);text-transform:uppercase}
+  #pads .round:active,#pads .round.on{background:#1f8a70;border-color:#7df9d0}
+  #pads.waiting .shot{opacity:.55}
+  #moveBox{position:absolute;left:1cqw;top:18.2cqw;width:16.5cqw;height:8.8cqw}
+  #moveBox button{top:1.2cqw;width:4.6cqw;height:5.4cqw;background:rgba(10,24,48,.55);border-radius:1cqw;border:0;font-size:3.4cqw}
+  #moveLeft{left:0}#moveRight{right:0}
+  #moveBox svg{position:absolute;left:5.6cqw;top:0;width:5.3cqw;height:6.4cqw}
+  #moveBox span{position:absolute;left:2cqw;right:2cqw;top:6.6cqw;background:rgba(10,24,48,.75);font-size:1.2cqw;border-radius:.4cqw;padding:.2cqw 0}
+  #stick{--tick:-5.9cqw;left:1.8cqw;top:31.5cqw;width:16cqw;height:16cqw;border-radius:50%;background:rgba(10,24,48,.5);border:.9cqw solid rgba(16,34,62,.9);box-sizing:border-box}
+  #stick .tick{position:absolute;left:50%;top:50%;width:0;height:0;border-left:.65cqw solid transparent;border-right:.65cqw solid transparent;border-bottom:1cqw solid #fff;margin:-.5cqw 0 0 -.65cqw}
+  #knob{position:absolute;width:5.2cqw;height:5.2cqw;margin:-2.6cqw 0 0 -2.6cqw;border-radius:50%;background:rgba(190,215,245,.85);border:.3cqw solid #fff;pointer-events:none}
+  #intents{position:absolute;right:1cqw;top:28.8cqw;width:30cqw;display:flex;gap:.3cqw}
+  #pads #intents button{position:static;flex:1;height:3.6cqw;background:rgba(10,24,48,.85);border:0;border-radius:.4cqw;text-transform:uppercase}
+  #pads #intents button.on{background:#2fbf71}
+  #pads .shot[data-s=back]{left:81cqw;top:32.9cqw}
+  #pads .shot[data-s=front]{left:81cqw;top:42.8cqw}
+  #pads .shot[data-s=special]{left:73cqw;top:37.8cqw;font-size:1.2cqw}
+  #pads .shot[data-s=leave]{left:89cqw;top:37.8cqw}
+  #pads #bowlBtn{right:1cqw;top:23.4cqw;width:11cqw;height:4.2cqw;border-radius:2.1cqw;background:#e9c46a;color:#111}
+  #pads .run[data-r="1"]{left:81cqw;top:32.9cqw}
+  #pads .run[data-r="2"]{left:89cqw;top:37.8cqw}
+  #pads .run[data-r=cancel]{left:81cqw;top:42.8cqw;font-size:1.2cqw}
+  #pads .run[data-r=back]{left:73cqw;top:37.8cqw;font-size:1.2cqw}
+  #pads .run{color:#fff}
+  #fullBtn{display:none}
+  body.buttons #fullBtn{display:inline-block}
+  body.buttons #pad,body.buttons #loft,body.buttons #shot,body.buttons #foot,body.buttons #intent,body.buttons label:has(>#shot),body.buttons label:has(>#foot),body.buttons label:has(>#intent){display:none}
+  body.pads-solo #runs{display:none}
+  body.pads-solo{padding-bottom:8px}
+  body.pads-solo #stage{width:min(99vw,(100vh - 80px)*1.8)}
+  body.pads-solo:has(#coach:not([hidden])) #stage,body.pads-solo:has(#drills:not([hidden])) #stage{width:min(99vw,(100vh - 135px)*1.8)}
+  #stage:fullscreen{width:min(100vw,100vh*1.8);margin:auto}
+  @media (max-height:500px){
+    body.buttons .bar{margin:2px;gap:6px}
+    body.buttons .bar button{font-size:12px;padding:5px 8px}
+    body.buttons summary{font-size:12px;margin:0}
+    body.buttons #stage,body.pads-solo #stage{width:min(99vw,(100vh - 62px)*1.8)}
+    body.pads-solo #fielders,body.pads-solo label:has(>#fielders){display:none}
+  }
+  @media (orientation:portrait) and (max-width:700px){
+    body.buttons #stage,body.pads-solo #stage{width:99vw}
+    #pads{position:relative;inset:auto;height:63cqw}
+    #pads button,#pads .touch{font-size:3cqw}
+    #pads .round{width:17cqw;height:17cqw}
+    #moveBox{left:4cqw;top:1cqw;width:32cqw;height:17cqw}
+    #moveBox button{width:9cqw;height:11cqw;font-size:7cqw}
+    #moveBox svg{left:10.5cqw;width:11cqw;height:13cqw}
+    #moveBox span{top:13cqw;font-size:2.4cqw;left:3cqw;right:3cqw}
+    #stick{--tick:-14cqw;left:2cqw;top:22cqw;width:37cqw;height:37cqw;border-width:2cqw}
+    #knob{width:12cqw;height:12cqw;margin:-6cqw 0 0 -6cqw}
+    #stick .tick{border-left-width:1.5cqw;border-right-width:1.5cqw;border-bottom-width:2.3cqw;margin:-1.1cqw 0 0 -1.5cqw}
+    #intents{right:2cqw;top:2cqw;width:55cqw}
+    #pads #intents button{height:9cqw}
+    #pads .shot[data-s=back],#pads .run[data-r="1"]{left:62cqw;top:13cqw}
+    #pads .shot[data-s=front],#pads .run[data-r=cancel]{left:62cqw;top:45cqw}
+    #pads .shot[data-s=special],#pads .run[data-r=back]{left:43cqw;top:29cqw;font-size:2.6cqw}
+    #pads .shot[data-s=leave],#pads .run[data-r="2"]{left:81cqw;top:29cqw}
+    #pads #bowlBtn{left:63cqw;right:auto;top:30cqw;width:15cqw;height:15cqw;border-radius:50%}
+  }
 </style>
 </head>
 <body>
@@ -49,6 +112,7 @@
   <button id="practice">Practice</button>
   <button id="replayBtn" disabled>Replay</button>
   <button id="pauseBtn">Pause</button>
+  <button id="fullBtn">Full screen</button>
   <button id="sound">Sound off</button>
   <label>Fielders: <input id="fielders" type="range" min="0" max="9" value="3"> <b id="count">3</b></label>
 </div>
@@ -57,7 +121,8 @@
 <div class="bar">
   <label>Ground <select id="venue"></select></label>
   <button id="aerial">View ground</button>
-  <label>Camera <select id="camera"><option value="batter">Behind batter</option><option value="side">Angled side</option><option value="broadcast">Broadcast</option></select></label>
+  <label>Controls <select id="controls"><option value="buttons">On-screen buttons</option><option value="aim">Move to aim</option></select></label>
+  <label>Camera <select id="camera"><option value="broadcast">Behind bowler</option><option value="batter">Behind batter</option><option value="side">Angled side</option></select></label>
 </div>
 <div class="bar">
   <label>Player 1 kit <select id="kit0"></select></label>
@@ -84,7 +149,28 @@
 </div>
 <div id="career" hidden></div>
 <div class="bar" id="share" hidden>Send this to your friend: <input id="link" readonly size="50" onfocus="this.select()"></div>
+<div id="stage">
 <canvas id="c" width="900" height="500"></canvas>
+<div id="pads" hidden>
+  <div id="moveBox">
+    <button id="moveLeft" class="touch" aria-label="Move batsman left">&#9664;</button>
+    <svg viewBox="0 0 50 60" aria-hidden="true"><g stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"><path d="M33 56V30M39 56V30M45 56V30M31 30h16"/><circle cx="15" cy="13" r="5" fill="#fff"/><path d="M14 19l-3 18M11 37l-5 18M11 37l9 18M13 24l11 8M24 32l-4 20"/></g></svg>
+    <span>MOVE BATSMAN</span>
+    <button id="moveRight" class="touch" aria-label="Move batsman right">&#9654;</button>
+  </div>
+  <div id="stick" class="touch" role="slider" aria-label="Shot direction"><div id="knob"></div></div>
+  <div id="intents"><button data-i="push">Push</button><button data-i="stroke">Stroke</button><button data-i="loft">Loft</button></div>
+  <button class="round shot" data-s="back">Back<br>foot</button>
+  <button class="round shot" data-s="front">Front<br>foot</button>
+  <button class="round shot" data-s="special">Special</button>
+  <button class="round shot" data-s="leave">Leave</button>
+  <button class="round" id="bowlBtn">Bowl</button>
+  <button class="round run" data-r="1">Run 1</button>
+  <button class="round run" data-r="2">Run 2</button>
+  <button class="round run" data-r="cancel">Cancel<br>Dive</button>
+  <button class="round run" data-r="back">Turn<br>back</button>
+</div>
+</div>
 <div class="bar" id="shots" hidden>
   <button id="loft">Along the ground</button>
   <label>Shot <select id="shot"></select></label>
@@ -126,5 +212,6 @@
 <script src="render3d.js"></script>
 <script src="menu.js"></script>
 <script src="modes.js"></script>
+<script src="controls.js"></script>
 </body>
 </html>

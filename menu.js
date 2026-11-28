@@ -120,6 +120,7 @@
   });
   addEventListener('keydown', e => {
     if (e.key === 'l') $('loft').click();
+    if (buttonsOn()) return;            // F and B play the shot there
     if (e.key === 'f') pick('foot', play3.foot === 'front' ? 'none' : 'front');
     if (e.key === 'b') pick('foot', play3.foot === 'back' ? 'none' : 'back');
   });

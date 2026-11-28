@@ -1,0 +1,256 @@
+'use strict';
+// On-screen controls in the style of mobile cricket games, and the broadcast graphics that go with them.
+// The bat finds the ball's line by itself: the player chooses where, how and when.
+
+// ---------- playing a shot ----------
+const SWING_LEAD = 0.16;                 // seconds from the press to the bat meeting the ball
+const PERFECT = 0.22 / SIM.swing.rate;   // the same margin the contact card calls "On time"
+const toContact = () => (ball.z - contactPlane(stance)) / -ball.vz;
+// which trick shot "Special" plays, from where the joystick points (angle: 0 straight, + off side)
+const trickFor = aim => Math.cos(aim) < -0.5 ? 1 : Math.sin(aim) > 0.4 ? 2 : 3;
+
+function playShot(kind) {
+  if (mode !== 'duo' || !duo || duo.phase !== 'bowl' || !ball || paused || replay || stance.used) return false;
+  if (kind === 'leave') {
+    stance.used = true; duo.left = true;
+    cue('Left alone', '#ffffff', 0.8);
+    return true;
+  }
+  const foot = kind === 'front' || kind === 'back' ? kind : 'none';
+  if (foot !== 'none') {
+    stance.z = clamp(stance.z + (foot === 'front' ? 0.15 : -0.15), ...SIM.crease.z);
+    stance.stepped = true;
+  }
+  play3.foot = foot;
+  opts.shot = kind === 'special' ? trickFor(opts.aim) : 0;
+  const at = arrival3(ball, duo.delivery, contactPlane(stance));
+  // the wrong foot for the length also means not quite getting the bat to the ball
+  const length = duo.delivery.bounceAt, want = length < 220 ? 'front' : length > 360 ? 'back' : null;
+  const off = foot !== 'none' && want && foot !== want ? (want === 'front' ? 0.07 : -0.07) : 0;
+  stance.aim = { x: at.x + (Math.random() - 0.5) * 0.02, y: at.y + off + (Math.random() - 0.5) * 0.02 };
+  duo.meter = { err: toContact() - SWING_LEAD };      // + means pressed too early
+  stance.pose = batPose(stance);
+  return startSwing(stance);
+}
+
+// ---------- the joystick: screen directions to field directions, for each camera ----------
+// aim = atan2(across to the off side, along towards the bowler)
+const stickToAim = (sx, sy) => play3.camera === 'batter' ? Math.atan2(sx, -sy) : play3.camera === 'side' ? Math.atan2(sy, sx) : Math.atan2(-sx, sy);
+function aimToStick(aim) {
+  const along = Math.cos(aim), across = Math.sin(aim);
+  return play3.camera === 'batter' ? [across, -along] : play3.camera === 'side' ? [along, across] : [-across, along];
+}
+
+// ---------- the graphics drawn on the picture ----------
+function timingMeter() {
+  const x = 678, w = 212, y = 12, part = ['#d62828', '#f4c430', '#2fbf71', '#f4c430', '#d62828'], widths = [0.22, 0.18, 0.2, 0.18, 0.22];
+  plate(x - 6, y - 6, w + 12, 40, 'rgba(10,18,38,.8)');
+  let at = x;
+  part.forEach((colour, i) => { g.fillStyle = colour; g.fillRect(at, y, widths[i] * w, 7); at += widths[i] * w; });
+  const m = duo.meter, said = !m ? '' : m.err > PERFECT ? 'EARLY' : m.err < -PERFECT ? 'LATE' : 'PERFECT';
+  [['EARLY', 0.17], ['PERFECT', 0.5], ['LATE', 0.83]].forEach(([label, k]) => {
+    if (label === said) plate(x + w * k - 34, y + 11, 68, 18, label === 'PERFECT' ? '#1f8a70' : '#e76f51');
+    words(label, x + w * k, y + 25, 12, '#ffffff', 'center');
+  });
+  if (!m) return;
+  const px = x + w / 2 - clamp(m.err / 0.1, -1, 1) * w / 2;
+  g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(px, y + 9); g.lineTo(px - 5, y - 4); g.lineTo(px + 5, y - 4); g.fill();
+}
+
+// What is coming: which way it will move, and how full or short it will pitch
+function deliveryCard() {
+  const d = duo.delivery;
+  if (!d || (duo.phase !== 'runup' && duo.phase !== 'bowl')) return;
+  const x = 790, y = 205;
+  dot(x, y, 28, '#9b1c1f');
+  g.strokeStyle = '#f1e3c6'; g.lineWidth = 2;
+  for (const dx of [-5, 5]) { g.beginPath(); g.ellipse(x + dx, y, 7, 27, 0, 0, 7); g.stroke(); }
+  // + moves to the off side, which is the left of the screen from behind the bowler
+  const move = (d.deviate || 0) + (d.swing || 0) / 8 + (d.air || 0) / 6;
+  if (Math.abs(move) > 2) {
+    const way = (move > 0 ? -1 : 1) * (play3.camera === 'batter' ? -1 : 1);
+    g.fillStyle = '#f4a300'; g.beginPath();
+    for (const [i, [a, b]] of [[-4, -8], [22, -8], [22, -17], [44, 0], [22, 17], [22, 8], [-4, 8]].entries()) g[i ? 'lineTo' : 'moveTo'](x + a * way, y + b);
+    g.fill();
+  }
+  const bar = 852;
+  plate(bar - 2, y - 38, 26, 76, 'rgba(10,18,38,.85)');
+  g.fillStyle = '#e9b949'; g.fillRect(bar + 2, y - 34, 18, 68);
+  const k = clamp((d.bounceAt - 90) / 430, 0, 1);           // full at the bottom, short at the top
+  g.fillStyle = '#d62828'; g.fillRect(bar, y + 30 - k * 64, 22, 7);
+  text(d.name.toUpperCase(), 808, y + 50, 14);
+}
+
+// A mark on the pitch where the ball is going to land
+function pitchMarker() {
+  const d = duo.delivery;
+  if (!d || (duo.phase !== 'runup' && duo.phase !== 'bowl') || (ball && ball.bounced) || duo.cfg.fielding) return;
+  const from = release3(d), spot = arrival3(from, d, 0).bounce;
+  if (!spot) return;
+  const ring = (r, colour) => {
+    g.fillStyle = colour; g.beginPath();
+    for (let i = 0; i <= 20; i++) {
+      const a = i / 20 * Math.PI * 2, p = project(world3(spot.x + Math.cos(a) * r * 0.8, 0.02, spot.z + Math.sin(a) * r * 1.6));
+      if (p) g[i ? 'lineTo' : 'moveTo'](p.x, p.y);
+    }
+    g.fill();
+  };
+  ring(0.2, 'rgba(0,140,255,.75)');
+  ring(0.07, '#ffffff');
+}
+
+function scoreBar(c) {
+  const y = 458, kit = KITS[wearing[duo.striker]];
+  plate(6, y, 888, 38, 'rgba(244,246,250,.95)');
+  plate(6, y, 10, 38, kit.slash || kit.shirt);
+  duo.card.forEach((b, i) => {
+    const name = c.solo ? `Batter ${i + 1}` : `Player ${i + 1}`, row = y + 16 + i * 17;
+    words(`${name}${i === duo.striker ? ' *' : ''}`, 28, row, 13, '#14213d');
+    words(`${b.r} (${b.b})`, 170, row, 13, '#14213d');
+  });
+  plate(322, y, 256, 38, '#14213d');
+  const overs = `${Math.floor(duo.balls / 6)}.${duo.balls % 6}${c.overs ? ' (' + c.overs + ')' : ''}`;
+  words(`${duo.score}-${duo.wickets}`, 336, y + 26, 22, '#ffffff');
+  words(`Overs ${overs}`, 450, y + 16, 12, '#ffd166');
+  const left = ballLimit(c) ? ballLimit(c) - duo.balls : 0;
+  const line = c.fielding ? 'Fielding' : c.target ? `Need ${Math.max(0, c.target - duo.score)}${left ? ' from ' + left : ''}`
+    : c.practice || c.tutorial ? 'Practice' : `Run rate ${duo.balls ? (duo.score * 6 / duo.balls).toFixed(2) : '0.00'}`;
+  words(line, 450, y + 32, 12, '#9fb4d8');
+  words(duo.rule ? `Mystery: ${duo.rule.name}` : windText(duo.wind), 592, y + 16, 12, '#14213d');
+  words(duo.delivery ? `${duo.delivery.kind} ${duo.delivery.speed} km/h` : `Bowling ${duo.wickets}-${duo.score}`, 592, y + 32, 12, '#14213d');
+  const done = duo.balls % 6 || (duo.balls && duo.phase !== 'ready' ? 6 : 0), over = done ? duo.recent.slice(-done) : [];
+  for (let i = 0; i < 6; i++) {
+    const x = 785 + i * 18, run = over[i];
+    dot(x, y + 27, 8, run === undefined ? '#c3cad6' : run >= 4 ? '#e0a100' : '#14213d');
+    if (run !== undefined) words(String(run), x, y + 31, 10, '#ffffff', 'center');
+  }
+}
+
+function padHud(c) {
+  // the field radar, top left
+  g.save(); g.translate(62, 62); g.scale(0.47, 0.47); g.translate(-780, -120); drawMap(); g.restore();
+  if (duo.phase !== 'over') { timingMeter(); deliveryCard(); }
+  if (duo.shot && duo.phase === 'live') chip(`${duo.shot.label} ${Math.round(duo.shot.quality * 100)}%`, 124, 12, duo.shot.label === 'Sweet spot' ? '#ffd000' : '#ffffff');
+  if (duo.phase !== 'over') scoreBar(c);
+}
+
+// ---------- the buttons themselves ----------
+(function () {
+  const $ = id => document.getElementById(id);
+  const all = s => Array.from(document.querySelectorAll(s));
+  const press = (node, down) => node.addEventListener('pointerdown', e => { e.preventDefault(); down(e); });
+
+  for (const b of all('#pads .shot')) press(b, () => playShot(b.dataset.s));
+  press($('bowlBtn'), () => { pointer.x = pointer.y = 0; if (duo && duo.phase === 'ready') duoClick(); });
+  for (const b of all('#pads .run')) press(b, () => {
+    const r = b.dataset.r;
+    if (r === 'cancel') cancelRun(); else if (r === 'back') turnBack(); else call(0, +r);
+  });
+
+  function setIntent(kind) {
+    play3.intent = kind === 'push' ? 'soft' : 'normal';
+    $('intent').value = play3.intent;
+    if ((kind === 'loft') !== opts.loft) $('loft').click();
+  }
+  for (const b of all('#intents button')) press(b, () => setIntent(b.dataset.i));
+
+  // held arrows walk the batsman, the same way the arrow keys do
+  for (const [id, key] of [['moveLeft', 'arrowleft'], ['moveRight', 'arrowright']]) {
+    press($(id), e => { $(id).setPointerCapture && e.pointerId !== undefined && $(id).setPointerCapture(e.pointerId); stepKeys.add(key); });
+    for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture']) $(id).addEventListener(kind, () => stepKeys.delete(key));
+  }
+
+  const stick = $('stick');
+  for (let i = 0; i < 8; i++) {
+    const tick = document.createElement('i');
+    tick.style.transform = `rotate(${i * 45}deg) translateY(var(--tick))`;
+    tick.className = 'tick';
+    stick.appendChild(tick);
+  }
+  let dragging = null;
+  const drag = e => {
+    const r = stick.getBoundingClientRect(), sx = e.clientX - r.left - r.width / 2, sy = e.clientY - r.top - r.height / 2;
+    if (Math.hypot(sx, sy) < r.width * 0.08) return;          // too near the middle to mean a direction
+    opts.aim = stickToAim(sx, sy);
+    if (duo) duo.did.aim = true;
+    sync();
+  };
+  press(stick, e => { dragging = e.pointerId; stick.setPointerCapture && stick.setPointerCapture(e.pointerId); drag(e); });
+  stick.addEventListener('pointermove', e => { if (e.pointerId === dragging) drag(e); });
+  for (const kind of ['pointerup', 'pointercancel']) stick.addEventListener(kind, () => { dragging = null; });
+
+  addEventListener('keydown', e => {
+    if (!buttonsOn() || mode !== 'duo' || e.repeat || e.ctrlKey || e.metaKey) return;
+    const kind = { f: 'front', b: 'back', v: 'special', c: 'leave' }[e.key.toLowerCase()];
+    if (kind) playShot(kind);
+  });
+
+  const HELP = {
+    buttons: ['Tap the pitch, press Bowl, or press space: next ball.',
+      'Front foot (F or space) or Back foot (B): play the shot. Time it just before the ball arrives.',
+      'Joystick or the radar: where to hit. Push, Stroke or Loft (L): how.',
+      'Special (V): scoop, reverse sweep or helicopter, depending on the joystick. Leave (C): let it go.',
+      'Move batsman arrows (or A / D): shift across the crease.',
+      '1 / 2: run. 3: cancel or dive. 4: turn back. (Player 2: 9 / 0, 8, 7.) R: replay. P or Esc: pause.'],
+    aim: ['Click or tap: next ball. Move to aim the bat, click or tap (or space) to swing.',
+      'W A S D or arrows: step across, forward and back.', 'Tap the field map: choose where to hit.',
+      '1 / 2: run. 3: cancel or dive. 4: turn back. (Player 2: 9 / 0, 8, 7.)',
+      'L: loft. F / B: front or back foot. R: replay. P or Esc: pause.']
+  };
+  const intro = document.querySelector('body > p');
+  const aimIntro = intro.innerHTML;
+  window.setControls = function (value) {
+    prefs.controls = value === 'aim' ? 'aim' : 'buttons'; storePrefs();
+    $('controls').value = prefs.controls;
+    document.body.classList.toggle('buttons', buttonsOn());
+    play3.camera = buttonsOn() ? 'broadcast' : 'batter';
+    $('camera').value = play3.camera;
+    play3.foot = 'none'; opts.shot = 0; $('foot').value = 'none'; $('shot').value = 0; stepKeys.clear();
+    if (stance) stance.stepped = false;
+    const list = document.querySelector('#pause ul');
+    list.textContent = '';
+    for (const line of HELP[prefs.controls]) list.appendChild(document.createElement('li')).textContent = line;
+    if (buttonsOn()) intro.innerHTML = '<b>Joystick</b> picks where to hit, <b>Push / Stroke / Loft</b> how. Press <b>Front foot</b> or <b>Back foot</b> just before the ball arrives.';
+    else intro.innerHTML = aimIntro;
+    sync();
+  };
+  $('controls').addEventListener('change', e => { setControls(e.target.value); e.target.blur(); });
+  $('fullBtn').addEventListener('click', () => {
+    const stage = $('stage');
+    if (document.fullscreenElement) return document.exitFullscreen();
+    if (stage.requestFullscreen) stage.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
+  });
+
+  // show the right buttons for what is happening
+  function sync() {
+    const inMatch = mode === 'duo' && !!duo;
+    const solo = inMatch && !!duo.cfg.solo;
+    document.body.classList.toggle('pads-solo', buttonsOn() && solo && !duo.cfg.fielding);
+    const show = buttonsOn() && inMatch && !duo.cfg.fielding && !aerial && !replay && !paused && duo.phase !== 'over';
+    $('pads').hidden = !show;
+    if (!show) { if (buttonsOn()) stepKeys.delete('arrowleft'), stepKeys.delete('arrowright'); return; }
+    const live = duo.phase === 'live';
+    for (const b of all('#pads .shot')) b.hidden = live;
+    for (const b of all('#pads .run')) b.hidden = !live || !solo;
+    for (const id of ['moveBox', 'stick', 'intents']) $(id).style.visibility = live ? 'hidden' : '';
+    $('bowlBtn').hidden = duo.phase !== 'ready';
+    $('pads').classList.toggle('waiting', duo.phase !== 'bowl');
+    const now = opts.loft ? 'loft' : play3.intent === 'soft' ? 'push' : 'stroke';
+    for (const b of all('#intents button')) b.classList.toggle('on', b.dataset.i === now);
+    $('pads').querySelector('[data-s=special]').innerHTML = `Special<br>${['', 'Scoop', 'Reverse', 'Heli'][trickFor(opts.aim)]}`;
+    const [sx, sy] = aimToStick(opts.aim), size = Math.hypot(sx, sy) || 1;
+    $('knob').style.left = `${50 + sx / size * 34}%`;
+    $('knob').style.top = `${50 + sy / size * 34}%`;
+    const risk = live ? dangerColour() : '';
+    for (const b of all('#pads .run')) {
+      if (b.dataset.r === '1' || b.dataset.r === '2') b.style.background = risk || '';
+      b.classList.toggle('on', duo.calls[0] === +b.dataset.r);
+    }
+    // while waiting, the bat is held in front of him wherever he has walked to
+    if (!stance.swing && duo.phase !== 'bowl') stance.aim = { x: stance.x + 0.32, y: 0.5 };
+  }
+  const watch = () => { sync(); requestAnimationFrame(watch); };
+  $('fullBtn').hidden = !$('stage').requestFullscreen;
+  setControls(prefs.controls);
+  requestAnimationFrame(watch);
+})();

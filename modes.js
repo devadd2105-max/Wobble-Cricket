@@ -89,18 +89,18 @@
 
   // The tutorial: five short things to do, each one ticked off by doing it
   const LESSONS = [
-    ['1/5  Click the picture (or press space) to be bowled a slow ball.', () => duo.phase !== 'ready'],
-    ['2/5  Move to put the white ring on the yellow ring, then click just before the ball gets there.', () => duo.did.contact],
-    ['3/5  Between balls, tap the round field map (top right) to choose where to hit.', () => duo.did.aim],
+    [() => buttonsOn() ? '1/5  Tap the pitch (or press space) to be bowled a slow ball.' : '1/5  Click the picture (or press space) to be bowled a slow ball.', () => duo.phase !== 'ready'],
+    [() => buttonsOn() ? '2/5  Press Front foot (F) or Back foot (B) just before the ball reaches the bat.' : '2/5  Move to put the white ring on the yellow ring, then click just before the ball gets there.', () => duo.did.contact],
+    [() => buttonsOn() ? '3/5  Drag the round joystick (bottom left) to choose where to hit.' : '3/5  Between balls, tap the round field map (top right) to choose where to hit.', () => duo.did.aim],
     ['4/5  Hit another one, then press Run 1 [1].', () => duo.did.run],
     ['5/5  Hit again, press Run 1 [1], then Turn back [4].', () => duo.did.back],
-    ['That is it. The strip above the run buttons shows how risky a run is. Press 1 player for a real innings.', () => false]
+    ['That is it. The coloured strip near the top shows how risky a run is. Press 1 player for a real innings.', () => false]
   ];
   let lesson = -1;
   function coachStart() { lesson = 0; duo.did = {}; showCoach(); }
   function showCoach() {
     $('coach').hidden = lesson < 0;
-    if (lesson >= 0) $('coachText').textContent = LESSONS[lesson][0];
+    if (lesson >= 0) $('coachText').textContent = typeof LESSONS[lesson][0] === 'function' ? LESSONS[lesson][0]() : LESSONS[lesson][0];
     $('coachSkip').textContent = lesson === LESSONS.length - 1 ? 'Play a match' : 'Skip tutorial';
   }
   function endCoach() { lesson = -1; showCoach(); }

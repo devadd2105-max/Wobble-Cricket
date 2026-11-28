@@ -50,7 +50,7 @@ function pointerRay(sx, sy) {
 }
 // Aim the bat: the point the pointer is over, on the upright plane where bat meets ball
 function aim3(sx, sy) {
-  if (!cam || !stance || !duo || (duo.phase === 'live') || (stance.swing && duo.phase === 'bowl')) return;
+  if (buttonsOn() || !cam || !stance || !duo || (duo.phase === 'live') || (stance.swing && duo.phase === 'bowl')) return;
   const dir = pointerRay(sx, sy), plane = contactPlane(stance);
   let x, y;
   if (Math.abs(dir[0]) > 0.5) {                 // looking along the pitch: height and line
@@ -362,11 +362,12 @@ function present(focus = [CENTRE.x * M, 0, 0]) {
 function newFrame() { labels = []; GL.begin(); }
 
 // ---------- 1 player ----------
-const soloCamera = () => aerial ? aerialCamera() : play3.camera === 'broadcast' ? look([930, 230, 90], [120, 25, -5]) : look([-215, 235, 500], [295, 55, -20]);
+const behindBowler = () => buttonsOn() ? look([1030, 315, 0], [200, 5, 0]) : look([930, 230, 90], [120, 25, -5]);
+const soloCamera = () => aerial ? aerialCamera() : play3.camera === 'broadcast' && !buttonsOn() ? look([930, 230, 90], [120, 25, -5]) : look([-215, 235, 500], [295, 55, -20]);
 function battingCamera(eye, target) {
   if (aerial) return aerialCamera();
   if (play3.camera === 'batter') return look([-190, 178, 40], [300, 30, 2]);
-  if (play3.camera === 'broadcast') return look([930, 230, 90], [120, 25, -5]);
+  if (play3.camera === 'broadcast') return behindBowler();
   look(eye, target);
 }
 draw = function () {
@@ -433,6 +434,7 @@ duoDraw = function () {
   drawBits();
   present(duo.phase === 'live' && duo.map ? [(duo.map.x * M + 292) / 2, 0, duo.map.y * M / 2] : [300, 0, 0]);
   drawAim();
+  if (buttonsOn() && !replay) pitchMarker();
   finishPicture();
   if (aerial) return text(venue.name, W / 2, 40, 30);
   const colour = replay ? '' : dangerColour();
@@ -460,8 +462,10 @@ function drawAim() {
     g.strokeStyle = colour; g.lineWidth = width; g.beginPath(); g.arc(p.x, p.y, r * p.s, 0, 7); g.stroke();
   };
   const plane = contactPlane(stance);
-  ring(world3(stance.aim.x, stance.aim.y, plane), 7, 'rgba(255,255,255,.9)');
-  ring(world3(stance.aim.x, stance.aim.y, plane), 1.5, 'rgba(255,255,255,.9)');
+  if (!buttonsOn()) {                           // with buttons the bat finds the ball by itself
+    ring(world3(stance.aim.x, stance.aim.y, plane), 7, 'rgba(255,255,255,.9)');
+    ring(world3(stance.aim.x, stance.aim.y, plane), 1.5, 'rgba(255,255,255,.9)');
+  }
   if (guideOn() && duo.phase === 'bowl' && duo.arrive) {
     const a = duo.arrive;
     ring(world3(a.x, a.y, a.z), 9, '#ffd000', 3);
@@ -498,7 +502,7 @@ function drawFlash() {
 function contactCard() {
   const c = duo.contact;
   if (!c || (duo.phase !== 'live' && duo.phase !== 'result')) return;
-  const x = 674, y = 382, style = contactStyle(c.label);
+  const x = 674, y = buttonsOn() ? 64 : 382, style = contactStyle(c.label);
   plate(x, y, 214, 106, 'rgba(10,18,38,.86)');
   words(c.label, x + 10, y + 20, 15, style.colour);
   words(c.timing, x + 204, y + 20, 13, '#ffffff', 'right', 700);
@@ -591,6 +595,7 @@ function drawBowler() {
     person(CREASE - ease(t / 0.45) * 34, 22, them, tag, Math.sin(t * 14) * 0.7, 1, { skin, arm: 3.45 + ease(t / 0.3) * 2.2, lean: 0.34 * Math.sin(ease(t / 0.45) * 2.2) });
     return;
   }
+  if (duo.phase === 'live') return;                     // from here he is drawn as one of the fielders
   const out = (duo.phase === 'result' || duo.phase === 'over') && /^(Bowled|Caught|Run out)/.test(duo.msg);
   person(duo.phase === 'ready' || duo.phase === 'runup' ? 640 : 534, 40, them, tag, 0, 1,
     { skin, cheer: out, y: out ? Math.abs(Math.sin((FX.now - FX.ended) * 9)) * 12 : 0 });
@@ -650,15 +655,19 @@ function scorebug(c) {
 }
 
 function hud(on) {
-  const d = duo.delivery, c = duo.cfg;
-  // the field map, kept small in the corner
-  g.save(); g.translate(895, 5); g.scale(0.72, 0.72); g.translate(-895, -5); drawMap(); g.restore();
-  scorebug(c);
-  if (d) chip(`${d.kind}: ${d.name}  ${d.speed} km/h`, 12, 62, '#ffffff');
-  if (duo.shot) chip(`Timing: ${duo.shot.label} ${Math.round(duo.shot.quality * 100)}%`, 12, 90, duo.shot.label === 'Sweet spot' ? '#ffd000' : '#ffffff');
-  chip(windText(duo.wind), 12, 466, '#ffffff');
-  if (duo.rule) text(`Mystery over: ${duo.rule.name}`, 450, 485, 16, '#ffd166');
-  if (duo.phase === 'ready') text(c.solo ? `${c.name || 'Your innings'}: click when ready` : `Player ${on + 1} on strike: click when ready`, 340, 140, 22);
+  const d = duo.delivery, c = duo.cfg, pads = buttonsOn();
+  const mid = pads ? 450 : 340, top = pads ? 80 : 140, ready = pads ? 'tap the pitch to bowl' : 'click when ready';
+  if (pads) padHud(c);
+  else {
+    // the field map, kept small in the corner
+    g.save(); g.translate(895, 5); g.scale(0.72, 0.72); g.translate(-895, -5); drawMap(); g.restore();
+    scorebug(c);
+    if (d) chip(`${d.kind}: ${d.name}  ${d.speed} km/h`, 12, 62, '#ffffff');
+    if (duo.shot) chip(`Timing: ${duo.shot.label} ${Math.round(duo.shot.quality * 100)}%`, 12, 90, duo.shot.label === 'Sweet spot' ? '#ffd000' : '#ffffff');
+    chip(windText(duo.wind), 12, 466, '#ffffff');
+    if (duo.rule) text(`Mystery over: ${duo.rule.name}`, 450, 485, 16, '#ffd166');
+  }
+  if (duo.phase === 'ready') text(c.solo ? `${c.name || 'Your innings'}: ${ready}` : `Player ${on + 1} on strike: ${ready}`, mid, top, 22);
   if (duo.phase === 'live' && c.fielding) {
     const m = duo.map;
     for (const [end, name_, x] of [[0, "Striker's end", 200], [PITCH, "Bowler's end", 520]]) {
@@ -670,20 +679,20 @@ function hud(on) {
   } else if (duo.phase === 'live') {
     const waiting = duo.calls[0] ? 'P1 says run. Player 2?' : duo.calls[1] ? 'P2 says run. Player 1?' : '';
     const danger = !duo.running ? 'Safe in the crease' : duo.map.throwTo ? 'DANGER: throw coming' : duo.map.held ? 'Careful: ball fielded' : 'Ball still loose';
-    text(danger, 340, 170, 18);
-    text(duo.running ? `${duo.returning ? 'Going back' : 'Running'}! ${duo.done} done` : waiting || `Run? ${duo.done} done`, 340, 140, 28);
+    text(danger, mid, top + 30, 18);
+    text(duo.running ? `${duo.returning ? 'Going back' : 'Running'}! ${duo.done} done` : waiting || `Run? ${duo.done} done`, mid, top, 28);
     const risk = RISK[runRisk()];
     if (risk) {
       const label_ = `${duo.returning ? 'Getting back' : duo.running ? 'This run' : 'A run now'}: ${risk[0]}`;
       g.font = '800 16px system-ui,sans-serif';
       const w = g.measureText(label_).width + 24;
-      plate(340 - w / 2, 86, w, 26, risk[1]);
-      words(label_, 340, 105, 16, '#0b1326', 'center');
+      plate(mid - w / 2, top - 54, w, 26, risk[1]);
+      words(label_, mid, top - 35, 16, '#0b1326', 'center');
     }
   }
-  if (duo.msg && !/^(SIX|FOUR)!$/.test(duo.msg) && (duo.phase === 'result' || duo.phase === 'over')) text(duo.msg, 340, 140, 36);
-  if (duo.comment && duo.phase !== 'live') text(duo.comment, 340, 180, 20);
-  if (duo.phase !== 'live' && !c.fielding) text('Tap map to aim', 812, 200, 12);
+  if (duo.msg && !/^(SIX|FOUR)!$/.test(duo.msg) && (duo.phase === 'result' || duo.phase === 'over')) text(duo.msg, mid, top, 36);
+  if (duo.comment && duo.phase !== 'live') text(duo.comment, mid, top + 40, 20);
+  if (!pads && duo.phase !== 'live' && !c.fielding) text('Tap map to aim', 812, 200, 12);
   if (duo.phase !== 'over') contactCard();
   if (duo.phase === 'over') {
     g.fillStyle = 'rgba(10,20,40,.92)'; g.fillRect(180, 160, 540, 310);

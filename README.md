@@ -3,8 +3,20 @@
 A 3D physics cricket game in plain JavaScript and WebGL 2, with no libraries.
 The first 2D edition is in [Wobble-Cricket-Original](https://github.com/devadd2105-max/Wobble-Cricket-Original).
 
-**Play:** open `index.html`. Click for a ball, **move to aim** the bat (line and height), **click or tap to swing**
-(or press space). W A S D steps across, forward and back. P pauses, R replays the last ball.
+**Play:** open `index.html`. Tap the pitch (or **Bowl**, or space) for a ball.
+
+## Controls
+On-screen buttons laid out like a mobile cricket game, with the camera behind the bowler:
+- **Joystick** (bottom left) or the field radar (top left): where to hit.
+- **Push / Stroke / Loft:** how to hit.
+- **Front foot / Back foot** (F or space, B): play the shot, timed just before the ball arrives. The bat finds the
+  ball's line; timing and choosing the right foot for the length are up to you.
+- **Special** (V): scoop, reverse sweep or helicopter, depending on the joystick. **Leave** (C): no shot.
+- **Move batsman** arrows (A / D): shift across the crease.
+- The timing meter (top right) shows early, perfect or late. During a run the buttons become Run 1, Run 2,
+  Cancel / Dive and Turn back (keys 1 to 4). P pauses, R replays.
+
+**Move to aim** is the other choice under settings: move to aim the bat, click or tap to swing, W A S D for footwork.
 
 ## Modes
 - **1 player:** bat until you are out. Run with keys 1 and 2, cancel or dive with 3, turn back with 4.
@@ -18,7 +30,7 @@ The first 2D edition is in [Wobble-Cricket-Original](https://github.com/devadd21
 The bowler, ball, bat and batter share one space. The ball leaves the bowler's hand, swings, bounces and turns;
 the bat swings through an arc in depth; the shot comes from where and when they meet.
 - Timing: late goes to the off side and stays down, early goes to leg and lifts.
-- Aim: off the middle of the blade, or toe or handle, loses power. A contact card shows what happened.
+- Aim (automatic with the on-screen buttons): off the middle of the blade, or toe or handle, loses power. A contact card shows what happened.
 - A drive is rewarded for being in line. Lofted drives need good timing. Scoop, reverse sweep, helicopter and
   power hitting pay more when perfect and get you out when not.
 
@@ -37,6 +49,7 @@ three cameras and a "View ground" fly-around. Slow devices drop to a smaller pic
 
 ## How it works
 - `bat3d.js`: the 3D batting simulation, in metres, with no drawing code.
+- `controls.js`: the on-screen controls, timing meter, delivery card, pitch marker and score bar.
 - `duo.js`: the match, running and fielding. `extras.js`: feedback, risk estimate, rewards, replay, fielding practice.
 - `modes.js`: pause, tutorial, practice and settings. `menu.js`: modes and career menus.
 - `gl.js`: a small WebGL 2 renderer with lighting and a sun shadow map. `render3d.js`: cameras, players and graphics.

@@ -39,7 +39,7 @@ function fieldSpots(n, rng = Math.random) {
 
 function duoNew(cfg = {}) {
   cfg = { wickets: WICKETS, ...cfg };
-  duo = { cfg, recent: [], timing: {}, outs: {}, rule: null, wind: newWind(cfg.seed === undefined ? Math.random : mulberry(cfg.seed + 7)), history: [], slogs: 0, wheel: [], bonus: 0, fours: 0, sixes: 0, streak: 0, bestShot: null, last: null, cue: null, party: null, did: {}, heads: [0, 0], comment: '', zone: 0, shot: null, phase: 'ready', score: 0, wickets: 0, balls: 0, striker: 0, msg: '', t: 0, field: [] };
+  duo = { cfg, card: [{ r: 0, b: 0 }, { r: 0, b: 0 }], recent: [], timing: {}, outs: {}, rule: null, wind: newWind(cfg.seed === undefined ? Math.random : mulberry(cfg.seed + 7)), history: [], slogs: 0, wheel: [], bonus: 0, fours: 0, sixes: 0, streak: 0, bestShot: null, last: null, cue: null, party: null, did: {}, heads: [0, 0], comment: '', zone: 0, shot: null, phase: 'ready', score: 0, wickets: 0, balls: 0, striker: 0, msg: '', t: 0, field: [] };
   duoReset();
   startOver();
 }
@@ -49,7 +49,10 @@ function duoReset() {
   duo.map = null; duo.trail = []; duo.progress = 0; duo.running = false; duo.target = 0; duo.done = 0;
   duo.calls = [0, 0]; duo.delivery = null; ball = null; duo.shot = null; duo.contact = null; swingZ = 0; duo.heads = [0, 0]; duo.arrive = null; duo.from = null;
   // he takes guard again, but keeps his aim
-  stance = { ...newStance(), aim: stance ? stance.aim : { x: 0, y: 0.5 } };
+  stance = { ...newStance(), aim: stance ? stance.aim : { x: 0, y: 0.5 }, ...(buttonsOn() && stance ? { x: stance.x } : {}) };
+  if (buttonsOn()) { play3.foot = 'none'; opts.shot = 0; }
+  duo.left = false; duo.meter = null;
+  if (duo.outEnd !== undefined) { duo.card[duo.outEnd] = { r: 0, b: 0 }; delete duo.outEnd; }
   duo.zone = Math.random() * Math.PI * 2 - Math.PI;
   duo.returning = false; duo.dived = false; duo.clock = 0; duo.tapAt = -9;
   const c = duo.cfg;
@@ -70,7 +73,7 @@ function duoClick() {
     if (duo.cfg.rng) duo.cfg.rng = mulberry(duo.cfg.seed);
     return duoNew(duo.cfg);
   }
-  if (duo.phase === 'bowl') return swing();
+  if (duo.phase === 'bowl') return buttonsOn() ? false : swing();   // with buttons, a tap on the pitch never swings
   if (duo.phase !== 'ready') return;
   if (duo.cfg.fielding) return fieldingStart();
   rec = []; recCount = 0;
@@ -96,13 +99,15 @@ function stepDelivery(dt) {
   const touch = batHits(stance, ball);
   if (touch) return launch(touch);
   if (hitsStumps(ball, before)) return wicket('Bowled!');
-  if (ball.z < -1.5) return deadBall('Missed: dot ball');
+  if (ball.z < -1.5) return deadBall(duo.left ? 'Left alone' : 'Missed: dot ball');
 }
 
 // Which way the footwork keys are pushing
 function footMove() {
   const down = (...k) => k.some(x => stepKeys.has(x)) ? 1 : 0;
-  return { x: down('d', 'arrowright') - down('a', 'arrowleft'), z: down('w', 'arrowup') - down('s', 'arrowdown') };
+  return {
+    x: (down('d', 'arrowright') - down('a', 'arrowleft')) * (play3.camera === 'broadcast' ? -1 : 1),   // left means left on screen
+    z: down('w', 'arrowup') - down('s', 'arrowdown') };
 }
 const footTarget = () => play3.foot === 'front' ? 1.85 : play3.foot === 'back' ? 0.75 : SIM.crease.start.z;
 function swing() {
@@ -119,6 +124,7 @@ function launch(touch) {
   duo.timing[s.label] = (duo.timing[s.label] || 0) + 1;
   buzz(s.quality > 0.8 ? 35 : s.quality < 0.35 ? [15, 40, 15] : 20);
   onContact(s, touch);
+  if (duo.meter) duo.meter.err = touch.phi / SIM.swing.rate;      // once bat meets ball, the meter reads the contact itself
   if (opts.loft) duo.slogs++;
   const flat = s.speed * Math.cos(s.lift);
   // field coordinates: x along the pitch, y across, z up. The same world as the delivery.
@@ -259,6 +265,9 @@ function finishBall(why) {
     }
   }
   duo.recent.push(duo.score - before);
+  const faced = duo.strikerAtStart ?? duo.striker;
+  duo.card[faced].r += duo.score - before; duo.card[faced].b++;
+  if (/^(Bowled|Caught|Run out)/.test(why)) duo.outEnd = faced;
   commentate(why, before);
   duo.balls++;
   ballStats(why, duo.score - before, before);
@@ -317,8 +326,9 @@ function drawMap() {
 }
 
 function aimClick() {
-  if (Math.hypot(pointer.x - 812, pointer.y - 88) > 81) return false;
-  opts.aim = Math.atan2(pointer.y - 88, pointer.x - 800);
+  const [x, y, r, from] = buttonsOn() ? [62, 62, 53, 54] : [812, 88, 81, 800];    // the field map's place on screen
+  if (Math.hypot(pointer.x - x, pointer.y - y) > r) return false;
+  opts.aim = Math.atan2(pointer.y - y, pointer.x - from);
   return true;
 }
 
@@ -365,7 +375,10 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (mode !== 'duo' || typing(e) || e.ctrlKey || e.metaKey) return;
   if (FOOT_KEYS.includes(k)) { stepKeys.add(k); e.preventDefault(); }
-  else if (e.key === ' ' && !e.repeat) { e.preventDefault(); pointer.x = pointer.y = 0; duoClick(); }
+  else if (e.key === ' ' && !e.repeat) {
+    e.preventDefault(); pointer.x = pointer.y = 0;
+    if (buttonsOn() && duo && duo.phase === 'bowl') playShot('front'); else duoClick();
+  }
 });
 addEventListener('keyup', e => stepKeys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => stepKeys.clear());
