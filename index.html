@@ -6,7 +6,7 @@
 <title>Wobble Cricket</title>
 <style>
   body{margin:0;background:#14213d;color:#fff;font-family:system-ui,sans-serif;text-align:center}
-  canvas{width:min(100vw - 300px,max(900px,(100vh - 130px)*1.8));touch-action:none;border-radius:8px;cursor:crosshair}
+  canvas{width:min(100vw - 350px,max(900px,(100vh - 130px)*1.8));touch-action:none;border-radius:8px;cursor:crosshair}
   .bar{display:flex;gap:16px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px}
   button{font:600 16px system-ui,sans-serif;padding:10px 16px;border:0;border-radius:6px;cursor:pointer;touch-action:manipulation;background:#eee;color:#111}
   button.on{background:#e9c46a}
@@ -18,7 +18,7 @@
   #p2{margin-left:auto}
   #runs button{font-size:17px;padding:14px 12px}
   @media (max-width:1100px),(max-height:500px){canvas{width:99vw;max-width:calc((100vh - 60px)*1.8)}}
-  body{padding-bottom:170px}
+  body{padding-bottom:240px}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -31,17 +31,25 @@
   <button id="sound">Sound off</button>
   <label>Fielders: <input id="fielders" type="range" min="0" max="9" value="3"> <b id="count">3</b></label>
 </div>
+<div class="bar">
+  <label>Ground <select id="venue"></select></label>
+  <button id="aerial">View ground</button>
+  <label>Camera <select id="camera"><option value="side">Side</option><option value="batter">Behind batter</option><option value="broadcast">Broadcast</option></select></label>
+</div>
 <div id="career" hidden></div>
 <div class="bar" id="share" hidden>Send this to your friend: <input id="link" readonly size="50" onfocus="this.select()"></div>
 <canvas id="c" width="900" height="500"></canvas>
 <div class="bar" id="shots" hidden>
   <button id="loft">Along the ground</button>
   <label>Shot <select id="shot"></select></label>
+  <label>Feet <select id="foot"><option value="none">Stay</option><option value="front">Front (F)</option><option value="back">Back (B)</option></select></label>
+  <label>Intent <select id="intent"><option value="soft">Soft hands</option><option value="normal" selected>Normal</option><option value="power">Power</option></select></label>
+  <label>Grip <select id="grip"><option value="balanced">Balanced</option><option value="control">Control</option><option value="power">Power</option></select></label>
   <label>Weather <select id="weather"><option>Clear</option><option>Overcast</option><option>Dew</option></select></label>
 </div>
 <div class="bar" id="runs" hidden>
-  <span>Player 1 <button data-p="0" data-n="1">Run 1 [1]</button> <button data-p="0" data-n="2">Run 2 [2]</button></span>
-  <span id="p2">Player 2 <button data-p="1" data-n="1">Run 1 [9]</button> <button data-p="1" data-n="2">Run 2 [0]</button></span>
+  <span>Player 1 <button data-p="0" data-n="1">Run 1 [1]</button> <button data-p="0" data-n="2">Run 2 [2]</button> <button data-c>Cancel / Dive [3]</button></span>
+  <span id="p2">Player 2 <button data-p="1" data-n="1">Run 1 [9]</button> <button data-p="1" data-n="2">Run 2 [0]</button> <button data-c>Cancel / Dive [8]</button></span>
 </div>
 <div id="pad" hidden>Drag here to swing. Tap to bowl.</div>
 <p>Move the mouse (or drag) to swing. Click or tap to start. Protect your stumps and avoid the fielders.</p>
@@ -49,6 +57,8 @@
 <script src="game.js"></script>
 <script src="duo.js"></script>
 <script src="career.js"></script>
+<script src="venues.js"></script>
+<script src="features.js"></script>
 <script src="render3d.js"></script>
 <script src="menu.js"></script>
 </body>

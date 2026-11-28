@@ -28,6 +28,15 @@ Scenarios, net survival with bonus zones, challenge links, a league with a draft
 coins to upgrade skills, bats and grounds, commentary, optional crowd sound and a wagon wheel.
 Progress is saved in your browser.
 
+## Grounds and cameras
+Lord's, Chepauk, a dusty maidan, a club oval, rooftop nets and a floodlit stadium, each a stylised
+model drawn in code. "View ground" circles the whole venue. Side, behind-batter and broadcast cameras.
+
+## More controls (2 players and Career)
+Front or back foot, soft or power intent, three grips, wind, and Cancel / Dive (keys 3 and 8).
+The captain moves fielders after boundaries and the bowler reacts to your form. Mystery box overs and
+an end-of-innings breakdown.
+
 ## How it works
 - **Batter:** a ragdoll using Verlet integration, with distance constraints for bones.
 - **Bat:** a damped spring follows the mouse angle, so it has weight.

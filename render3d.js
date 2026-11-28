@@ -77,26 +77,6 @@ const flush = () => { queue.sort((a, b) => b.z - a.z).forEach(o => o.paint()); q
 
 function label3(text_, at, size = 15) { const p = project(at); if (p) add(p.z - 60, () => text(text_, p.x, p.y, size, '#14213d')); }
 
-function world(sky, grass) {
-  const horizon = H / 2 + (cam.f[1] / Math.hypot(cam.f[0], cam.f[2])) * FOCAL;
-  const fade = g.createLinearGradient(0, 0, 0, Math.max(horizon, 1));
-  fade.addColorStop(0, '#1d4e89'); fade.addColorStop(1, sky);
-  g.fillStyle = fade; g.fillRect(0, 0, W, H);
-  g.fillStyle = grass; g.fillRect(0, Math.max(0, horizon), W, H);
-  const cx = CENTRE.x * M, ring = (r, y) => Array.from({ length: 48 }, (_, i) => [cx + Math.cos(i / 48 * Math.PI * 2) * r, y, Math.sin(i / 48 * Math.PI * 2) * r]);
-  // mown stripes
-  for (let x = -1200; x < 1800; x += 300) poly([[x, 0, -1500], [x + 150, 0, -1500], [x + 150, 0, 1500], [x, 0, 1500]], 'rgba(255,255,255,.06)');
-  poly([[-50, 0, -50], [635, 0, -50], [635, 0, 50], [-50, 0, 50]], '#d9b98a');
-  for (const x of [70, 515]) poly([[x - 3, 1, -50], [x + 3, 1, -50], [x + 3, 1, 50], [x - 3, 1, 50]], '#fff');
-  // boundary rope and stands
-  const rope = ring(ROPE * M, 2), stands = ring(ROPE * M * 1.12, 0);
-  rope.forEach((p, i) => {
-    const q = rope[(i + 1) % 48], a = stands[i], b = stands[(i + 1) % 48];
-    poly([a, b, [b[0], 150, b[2]], [a[0], 150, a[2]]], i % 2 ? '#3d405b' : '#505375');
-    poly([p, q, [q[0], 12, q[2]], [p[0], 12, p[2]]], '#fff');
-  });
-}
-
 function wickets3(x) { for (const z of [-11, 0, 11]) limb([x, 0, z], [x, 70, z], 4.5, '#c8873f'); limb([x, 71, -11], [x, 71, 11], 3, '#f4d35e'); }
 
 // The ragdoll batter and bat, drawn with some depth between the two sides
@@ -128,10 +108,16 @@ function person(x, z, shirt, name, swing = 0.5, scale = 1) {
 function ball3(at, radius = R) { shadow(at[0], at[2], radius * 1.3); sphere(at, radius, '#d00000', 2); }
 
 // ---------- 1 player ----------
-const soloCamera = () => look([-120, 270, 860], [450, 115, 0]);
+const soloCamera = () => battingCamera([-120, 270, 860], [450, 115, 0]);
+function battingCamera(eye, target) {
+  if (aerial) return aerialCamera();
+  if (play3.camera === 'batter') return look([-330, 260, 150], [420, 70, -20]);
+  if (play3.camera === 'broadcast') return look([1150, 340, 130], [150, 50, -10]);
+  look(eye, target);
+}
 draw = function () {
   soloCamera();
-  world('#8ecae6', '#4f9d52');
+  drawGround();
   wickets3(STUMP.x + 9);
   for (const f of fielders) {           // fielders leap to the height they guard
     const at = P(f.x, f.y);
@@ -147,6 +133,7 @@ draw = function () {
   person(850, 0, '#457b9d', '');
   if (ball) ball3(P(ball.x, ball.y));
   flush();
+  if (aerial) return text(venue.name, W / 2, 40, 30);
   g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(12, 12, 230, 36);
   text(`Runs ${score}    Best ${best}`, 127, 37, 18);
   if (state === 'title') text('Click to play', W / 2, 140, 40, '#fff');
@@ -156,7 +143,7 @@ draw = function () {
 
 // ---------- 2 players and career ----------
 function duoCamera() {
-  if (!duo || duo.phase !== 'live' || !duo.map) return look([-90, 300, 930], [500, 100, 0]);
+  if (aerial || !duo || duo.phase !== 'live' || !duo.map) return battingCamera([-90, 300, 930], [500, 100, 0]);
   const m = duo.map, x = m.x * M, z = m.y * M;
   // behind the pitch, turned towards the ball
   look([CENTRE.x * M - 420 - Math.max(0, 200 - x) * 0.5, 520, 900 + Math.max(0, z) * 0.6], [(x + CENTRE.x * M) / 2, 40, z / 2]);
@@ -164,10 +151,9 @@ function duoCamera() {
 
 duoDraw = function () {
   duoCamera();
-  const ground = GROUNDS[save.ground];
-  world(ground.sky, ground.grass);
+  drawGround();
   wickets3(STUMP.x + 9); wickets3(585);
-  if (!duo) { flush(); text('2 players: click to start', W / 2, 140, 36); return; }
+  if (!duo) { flush(); if (aerial) return text(venue.name, W / 2, 40, 30); text('2 players: click to start', W / 2, 140, 36); return; }
   const on = duo.striker, off = 1 - on;
   const name = i => duo.cfg.solo ? (i === on ? 'You' : 'Partner') : `P${i + 1}`;
   const moved = duo.running || (['live', 'result', 'over'].includes(duo.phase) && (duo.done || duo.progress));
@@ -189,11 +175,14 @@ duoDraw = function () {
   if (duo.phase === 'live') {
     for (const f of duo.field) person(f.x * M, f.y * M, f.role ? '#1d3557' : '#e63946', '', 0.5, 1.2);
     const m = duo.map, at = [m.x * M, m.z * M + R, m.y * M];
-    duo.trail.forEach((p, i) => { if (i % 8 === 0) { const s = project([p.x * M, 3, p.y * M]); if (s) add(s.z, () => dot(s.x, s.y, 2.5, duo.shot && duo.shot.label === 'Perfect' ? '#ffd000' : '#fff')); } });
+    duo.trail.forEach((p, i) => { if (i % 8 === 0) { const s = project([p.x * M, 3, p.y * M]); if (s) add(s.z, () => dot(s.x, s.y, 2.5, duo.shot && duo.shot.label === 'Sweet spot' ? '#ffd000' : '#fff')); } });
     ball3(at, 12);
   }
   if (ball) ball3(P(ball.x, ball.y));
   flush();
+  if (aerial) return text(venue.name, W / 2, 40, 30);
+  const colour = dangerColour();
+  for (const b of document.querySelectorAll('#runs button')) if (b.style.background !== colour) b.style.background = colour;
   hud(on);
 };
 
@@ -204,7 +193,9 @@ function hud(on) {
   text(`Runs ${duo.score}${goal}   Wickets ${duo.wickets}/${c.wickets}   Overs ${Math.floor(duo.balls / 6)}.${duo.balls % 6}${c.overs ? '/' + c.overs : ''}`, 227, 37, 18);
   if (duo.bonus) text(`Bonus ${duo.bonus}`, 500, 37, 18);
   if (d) text(`${d.kind}: ${d.name}, ${d.speed} km/h`, 340, 76, 20);
-  if (duo.shot) text(`Timing: ${duo.shot.label} ${Math.round(duo.shot.quality * 100)}%`, 340, 104, 18, duo.shot.label === 'Perfect' ? '#ffd000' : '#fff');
+  if (duo.shot) text(`Timing: ${duo.shot.label} ${Math.round(duo.shot.quality * 100)}%`, 340, 104, 18, duo.shot.label === 'Sweet spot' ? '#ffd000' : '#fff');
+  text(windText(duo.wind), 100, 485, 14);
+  if (duo.rule) text(`Mystery over: ${duo.rule.name}`, 450, 485, 16, '#ffd166');
   if (duo.phase === 'ready') text(c.solo ? `${c.name}: click when ready` : `Player ${on + 1} on strike: click when ready`, 340, 150, 28);
   if (duo.phase === 'live') {
     const waiting = duo.calls[0] ? 'P1 says run. Player 2?' : duo.calls[1] ? 'P2 says run. Player 1?' : '';
@@ -217,6 +208,7 @@ function hud(on) {
     g.fillStyle = 'rgba(10,20,40,.92)'; g.fillRect(180, 160, 540, 310);
     text(`${duo.verdict}. Click ${c.league ? 'for the league' : 'to play again'}`.replace('!.', '!'), 450, 192, 22);
     drawWagon();
+    breakdown().forEach((t, i) => text(t, 450, 215 + i * 18, 14));
   }
 }
 soloCamera();

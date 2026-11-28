@@ -35,8 +35,9 @@ function fieldSpots(n) {
 
 function duoNew(cfg = {}) {
   cfg = { wickets: WICKETS, ...cfg };
-  duo = { cfg, history: [], slogs: 0, wheel: [], bonus: 0, comment: '', zone: 0, shot: null, phase: 'ready', score: 0, wickets: 0, balls: 0, striker: 0, msg: '', t: 0, field: fieldSpots(fielderCount) };
+  duo = { cfg, recent: [], timing: {}, outs: {}, rule: null, wind: newWind(cfg.seed === undefined ? Math.random : mulberry(cfg.seed + 7)), history: [], slogs: 0, wheel: [], bonus: 0, comment: '', zone: 0, shot: null, phase: 'ready', score: 0, wickets: 0, balls: 0, striker: 0, msg: '', t: 0, field: [] };
   duoReset();
+  startOver();
 }
 
 // Get ready for the next delivery
@@ -44,12 +45,15 @@ function duoReset() {
   duo.map = null; duo.trail = []; duo.progress = 0; duo.running = false; duo.target = 0; duo.done = 0;
   duo.calls = [0, 0]; duo.delivery = null; ball = null; duo.shot = null;
   duo.zone = Math.random() * Math.PI * 2 - Math.PI;
+  duo.returning = false; duo.dived = false;
   duo.field = fieldSpots(fielderCount);
+  setField();
   syncButtons();
 }
 
 function duoClick() {
   if (aimClick()) return;
+  if (aerial) return;
   if (!duo) return duoNew();
   if (duo.phase === 'over' && duo.t <= 0) {
     if (duo.cfg.league) return document.getElementById('careerBtn').click();
@@ -57,7 +61,8 @@ function duoClick() {
     return duoNew(duo.cfg);
   }
   if (duo.phase !== 'ready') return;
-  const d = chooseDelivery();
+  startOver();
+  const d = bowlerMood(chooseDelivery());
   duo.delivery = d;
   duo.phase = 'runup'; duo.msg = '';
   duo.t = d.kind === 'Pacer' ? 1.8 : 1.3;
@@ -91,6 +96,8 @@ function stepDelivery(dt) {
 function launch() {
   const s = shotFrom(ball);
   duo.shot = s;
+  duo.timing[s.label] = (duo.timing[s.label] || 0) + 1;
+  crack(s.dir, s.quality);
   if (opts.loft) duo.slogs++;
   const flat = s.speed * Math.cos(s.lift);
   duo.map = { x: 1, y: 0, z: 1, vx: flat * Math.cos(s.dir), vy: flat * Math.sin(s.dir), vz: s.speed * Math.sin(s.lift),
@@ -100,20 +107,29 @@ function launch() {
 }
 
 function call(player, n) {
-  if (!duo || mode !== 'duo' || duo.phase !== 'live' || duo.running) return;
+  if (!duo || mode !== 'duo' || duo.phase !== 'live' || duo.returning) return;
   duo.calls[player] = n;
   const [a, b] = duo.calls;
   if (duo.cfg.solo || (a && b)) {     // both agreed: if they differ, take the safer number
-    duo.running = true; duo.target = duo.done + (duo.cfg.solo ? n : Math.min(a, b)); duo.calls = [0, 0];
+    const more = duo.cfg.solo ? n : Math.min(a, b);
+    // calling again while running adds to the plan, up to three more
+    duo.target = duo.running ? Math.min(duo.target + more, duo.done + 3) : duo.done + more;
+    duo.running = true; duo.calls = [0, 0];
   }
   syncButtons();
 }
 
 function stepRunning(dt) {
   if (!duo.running) return;
-  duo.progress += dt / (RUN_TIME * bat().run * (1 - 0.05 * stat('Running')));
+  const step = dt / (RUN_TIME * bat().run * (1 - 0.05 * stat('Running')));
+  if (duo.returning) {
+    duo.progress -= step;
+    if (duo.progress <= 0) { duo.progress = 0; duo.running = duo.returning = false; syncButtons(); }
+    return;
+  }
+  duo.progress += step;
   if (duo.progress >= 1) {
-    duo.progress = 0; duo.done++; duo.striker = 1 - duo.striker; // they have swapped ends
+    duo.progress = 0; duo.dived = false; duo.done++; duo.striker = 1 - duo.striker; // they have swapped ends
     if (duo.done >= duo.target) { duo.running = false; syncButtons(); }
   }
 }
@@ -135,6 +151,7 @@ function stepField(dt) {
     }
     return;
   }
+  if (m.z > 0.05) { m.vx += duo.wind.x * dt; m.vy += duo.wind.y * dt; }
   m.x += m.vx * dt; m.y += m.vy * dt;
   m.vz -= 9.8 * dt; m.z += m.vz * dt;
   if (m.z <= 0) {
@@ -144,8 +161,8 @@ function stepField(dt) {
     m.vx *= f; m.vy *= f;
   }
   duo.trail.push({ x: m.x, y: m.y });
-  if (dist(m, CENTRE) >= ROPE) {
-    const runs = m.bounced ? 4 : 6;
+  if (dist(m, CENTRE) >= ropeAt(Math.atan2(m.y, m.x - CENTRE.x))) {
+    const runs = m.bounced && !(duo.rule && duo.rule.allSix) ? 4 : 6;
     duo.score += runs; duo.done = 0;   // a boundary replaces any runs being taken
     if (duo.running || duo.progress) { duo.running = false; duo.progress = 0; }
     duo.striker = duo.strikerAtStart;
@@ -156,7 +173,7 @@ function stepField(dt) {
   // the two closest fielders chase the ball
   const near = duo.field.slice().sort((a, b) => dist(a, m) - dist(b, m));
   for (const f of near.slice(0, 2)) {
-    const d = dist(f, m), step = Math.min(CHASE_SPEED * dt, d);
+    const d = dist(f, m), step = Math.min(CHASE_SPEED * (duo.rule && duo.rule.chase || 1) * dt, d);
     if (d > 0) { f.x += (m.x - f.x) / d * step; f.y += (m.y - f.y) / d * step; }
   }
   const f = near[0];
@@ -175,12 +192,17 @@ function stepThrow(dt) {
   }
   m.x = end.x; m.y = end.y;
   // stumps broken: anyone still running towards them is out
-  if (duo.running) return wicket('Run out!');
+  if (duo.running) {
+    // now and then the throw misses the stumps and runs away for an overthrow
+    if (Math.random() < 0.1) { duo.score += 1; return deadBall('Overthrow! +1'); }
+    return wicket('Run out!');
+  }
   deadBall(`${duo.done} run${duo.done === 1 ? '' : 's'}`);
 }
 
 function wicket(why) {
   duo.score += duo.done;               // completed runs still count on a run out
+  duo.outs[why] = (duo.outs[why] || 0) + 1;
   duo.wickets++; duo.running = false; duo.progress = 0;
   finishBall(why);
 }
@@ -189,6 +211,7 @@ function deadBall(why) { duo.score += duo.done; finishBall(why); }
 function finishBall(why) {
   const before = duo.before || 0;
   duo.before = duo.score;
+  if (duo.rule && duo.rule.offOnly && duo.map && duo.map.y > 0 && duo.score > before) { duo.score = before; why = 'Leg side: no runs'; }
   if (duo.map) {
     const runs = duo.score - before;
     duo.wheel.push({ x: duo.map.x, y: duo.map.y, runs });
@@ -197,6 +220,7 @@ function finishBall(why) {
       duo.bonus += runs * 2; why += '  Zone x3!';
     }
   }
+  duo.recent.push(duo.score - before);
   commentate(why, before);
   duo.balls++;
   if (duo.balls % 6 === 0) { duo.striker = 1 - duo.striker; why += '  (end of over)'; }
@@ -253,7 +277,7 @@ function aimClick() {
 const runButtons = () => Array.from(document.querySelectorAll('button[data-p]'));
 function syncButtons() {
   for (const b of runButtons()) {
-    b.disabled = !duo || duo.phase !== 'live' || duo.running;
+    b.disabled = !duo || duo.phase !== 'live';
     b.className = duo && duo.calls[+b.dataset.p] === +b.dataset.n ? 'on' : '';
   }
 }
@@ -267,6 +291,8 @@ function setMode(next, quiet) {
   loadBest(); placeFielders(); syncButtons();
   el('share').hidden = true;
 }
+for (const b of document.querySelectorAll('button[data-c]')) b.addEventListener('pointerdown', () => cancelRun());
+addEventListener('keydown', e => { if ((e.key === '3' || e.key === '8') && !e.repeat) cancelRun(); });
 el('solo').addEventListener('click', () => setMode('solo'));
 el('duo').addEventListener('click', () => setMode('duo'));
 el('fielders').addEventListener('input', () => { // game.js updates the count first

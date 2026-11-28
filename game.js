@@ -161,7 +161,7 @@ function aim(e) {
   const r = cv.getBoundingClientRect();
   pointer.x = (e.clientX - r.left) * W / r.width;
   pointer.y = (e.clientY - r.top) * H / r.height;
-  const hit = planePoint(pointer.x, pointer.y);
+  const hit = play3.camera === 'side' ? planePoint(pointer.x, pointer.y) : { x: pointer.x, y: pointer.y };
   if (hit) Object.assign(mouse, hit);
 }
 cv.addEventListener('pointermove', aim);

@@ -30,6 +30,7 @@
 
     let r = row('Play');
     SCENARIOS.forEach(s => make('button', s.name, r, () => play(s)));
+    make('button', 'Mystery box: 3 overs', r, () => play({ name: 'Mystery box', mystery: true, overs: 3 }));
     make('button', 'Net survival', r, () => play({ name: 'Net survival', wickets: 1, ramp: true, zones: true }));
     make('button', 'Challenge a friend: 2 overs', r, () => challenge(2));
     make('button', 'Challenge a friend: 5 overs', r, () => challenge(5));
@@ -75,7 +76,6 @@
       });
     };
     items('Bats', BATS, 'bats', 'bat');
-    items('Grounds', GROUNDS, 'grounds', 'ground');
   }
 
   window.shareChallenge = function () {
@@ -111,7 +111,20 @@
     $('sound').textContent = opts.sound ? 'Sound on' : 'Sound off';
     if (opts.sound) crowd(0.04); else if (crowdGain) crowdGain.gain.value = 0;
   });
-  addEventListener('keydown', e => { if (e.key === 'l') $('loft').click(); });
+  addEventListener('keydown', e => {
+    if (e.key === 'l') $('loft').click();
+    if (e.key === 'f') pick('foot', play3.foot === 'front' ? 'none' : 'front');
+    if (e.key === 'b') pick('foot', play3.foot === 'back' ? 'none' : 'back');
+  });
+  function pick(id, value) { $(id).value = value; play3[id] = value; }
+  for (const id of ['foot', 'intent', 'grip', 'camera']) $(id).addEventListener('change', e => { play3[id] = e.target.value; });
+  for (const [key, v] of Object.entries(VENUES)) make('option', v.name, $('venue')).value = key;
+  let chosen = 'lords';
+  try { chosen = localStorage.getItem('wobbleVenue') || chosen; } catch (e) {}
+  const setVenue = key => { venue = VENUES[key] || VENUES.lords; $('venue').value = VENUES[key] ? key : 'lords'; try { localStorage.setItem('wobbleVenue', key); } catch (e) {} };
+  $('venue').addEventListener('change', e => setVenue(e.target.value));
+  setVenue(chosen);
+  $('aerial').addEventListener('click', () => { aerial = !aerial; $('aerial').textContent = aerial ? 'Back to batting' : 'View ground'; });
 
   // One thumb: drag on the pad to move the bat
   const pad = $('pad');

@@ -82,18 +82,22 @@ function chooseDelivery() {
 // Turn bat contact into a shot: timing quality, aim, loft and shot type
 function shotFrom(hit) {
   const shot = SHOTS[opts.shot];
-  const window = 75 * bat().window * shot.window * (1 + 0.12 * stat('Timing'));
+  const grip = GRIPS[play3.grip], intent = INTENT[play3.intent];
+  const window = 75 * bat().window * shot.window * grip.window * intent.window * footFactor() * (1 + 0.12 * stat('Timing'));
   const early = (hit.x - 215) / window;
   const off = Math.abs(early) * 0.7 + Math.abs((hit.t ?? 0.7) - 0.7) * 0.8;
   const quality = Math.max(0, Math.min(1, 1.15 - off));
   const swingSpeed = Math.min(1, Math.hypot(hit.vx, hit.vy) / 1100);
   const wobble = (1 - quality) * 0.7 / (1 + 0.2 * stat('Composure'));
-  const power = bat().power * (1 + 0.05 * stat('Power'));
+  const power = bat().power * grip.power * intent.power * (1 + 0.05 * stat('Power'));
   let dir = (shot.angle ?? opts.aim) + early * 0.4 + (Math.random() - 0.5) * wobble;
   let speed = (11 + 17 * swingSpeed) * (0.65 + 0.35 * quality) * power * shot.power;
   let lift = shot.loft ?? (opts.loft ? 0.62 : -0.15);
-  let label = quality > 0.8 ? 'Perfect' : quality > 0.4 ? 'Good' : 'Mistimed';
-  if (quality > 0.8) speed = Math.max(speed, 28 * power);
+  let label = quality > 0.8 ? 'Sweet spot' : quality > 0.45 ? 'Good' : 'Mistimed';
+  if (quality > 0.8 && play3.intent !== 'soft') speed = Math.max(speed, 28 * power);
+  if (quality >= 0.15 && quality <= 0.3) {     // thick edge: it flies off at a strange angle
+    label = 'Edge'; dir += (Math.random() < 0.5 ? -1 : 1) * 1.1; speed *= 0.75; lift = Math.max(lift, 0.45);
+  }
   if (quality < 0.15) {                  // a thin edge to the keeper or slips
     label = 'Edge'; dir = Math.PI + (Math.random() - 0.5) * 0.9; speed = 14; lift = 0.2;
   }
