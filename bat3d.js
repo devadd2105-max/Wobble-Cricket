@@ -9,8 +9,10 @@ const SIM = {
   release: { x: -0.37, y: 1.58, z: 18.77 },      // the bowler's hand at the top of the action
   pace: 0.6,                                     // balls travel at this share of real speed, so they can be read
   bat: { from: 0.22, to: 0.92, sweet: 0.69, reach: 0.11 },   // along the bat from the hands; reach = how close counts
-  swing: { back: -2.0, rate: 12.5, end: 2.2 },   // radians: bottom of the arc is 0, reached 0.16 s after the click
-  crease: { x: [-0.65, 0.2], z: [0.65, 2.1], start: { x: -0.32, z: 1.2 }, speed: 1.8 }
+  // radians: bottom of the arc is 0. The bat snaps down out of the backlift, then swings at `rate`,
+  // so it reaches the bottom 0.086 s after the press while the timing margins stay the same
+  swing: { back: -2.0, snap: -0.7, snapTime: 0.03, rate: 12.5, end: 2.2, lead: 0.086 },
+  crease: { x: [-0.65, 0.2], z: [0.65, 2.1], start: { x: -0.32, z: 1.2 }, speed: 2.8 }
 };
 
 const v3 = {
@@ -124,7 +126,8 @@ function stepStance(s, dt, ready, move = { x: 0, z: 0 }, footZ = SIM.crease.star
   }
   s.swing.t += dt;
   s.pose = s.swing.pose;
-  s.phi = Math.min(SIM.swing.end, SIM.swing.back + SIM.swing.rate * s.swing.t);
+  const w = SIM.swing, t = s.swing.t;
+  s.phi = t < w.snapTime ? w.back + (w.snap - w.back) * t / w.snapTime : Math.min(w.end, w.snap + w.rate * (t - w.snapTime));
 }
 
 // Does the swinging bat touch the ball? If so, say exactly how.

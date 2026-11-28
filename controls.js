@@ -3,7 +3,7 @@
 // The bat finds the ball's line by itself: the player chooses where, how and when.
 
 // ---------- playing a shot ----------
-const SWING_LEAD = 0.16;                 // seconds from the press to the bat meeting the ball
+const SWING_LEAD = SIM.swing.lead;       // seconds from the press to the bat meeting the ball
 const PERFECT = 0.22 / SIM.swing.rate;   // the same margin the contact card calls "On time"
 const toContact = () => (ball.z - contactPlane(stance)) / -ball.vz;
 // which trick shot "Special" plays, from where the joystick points (angle: 0 straight, + off side)
@@ -138,10 +138,15 @@ function padHud(c) {
 (function () {
   const $ = id => document.getElementById(id);
   const all = s => Array.from(document.querySelectorAll(s));
-  const press = (node, down) => node.addEventListener('pointerdown', e => { e.preventDefault(); down(e); });
+  const press = (node, down) => {
+    node.addEventListener('pointerdown', e => { e.preventDefault(); node.classList.add('pressed'); down(e); });
+    for (const kind of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(kind, () => node.classList.remove('pressed'));
+  };
+  // touch the page only when something has changed, so nothing is rebuilt every frame
+  const put = (target, key, value) => { if (target[key] !== value) target[key] = value; };
 
   for (const b of all('#pads .shot')) press(b, () => playShot(b.dataset.s));
-  press($('bowlBtn'), () => { pointer.x = pointer.y = 0; if (duo && duo.phase === 'ready') duoClick(); });
+  press($('bowlBtn'), () => { pointer.x = pointer.y = 0; if (duo && (duo.phase === 'ready' || canHurry())) duoClick(); });
   for (const b of all('#pads .run')) press(b, () => {
     const r = b.dataset.r;
     if (r === 'cancel') cancelRun(); else if (r === 'back') turnBack(); else call(0, +r);
@@ -167,17 +172,18 @@ function padHud(c) {
     tick.className = 'tick';
     stick.appendChild(tick);
   }
-  let dragging = null;
+  let dragging = null, held = null;           // held: where the finger is, so the knob can stay under it
   const drag = e => {
     const r = stick.getBoundingClientRect(), sx = e.clientX - r.left - r.width / 2, sy = e.clientY - r.top - r.height / 2;
     if (Math.hypot(sx, sy) < r.width * 0.08) return;          // too near the middle to mean a direction
     opts.aim = stickToAim(sx, sy);
+    held = [sx / r.width, sy / r.height];
     if (duo) duo.did.aim = true;
     sync();
   };
   press(stick, e => { dragging = e.pointerId; stick.setPointerCapture && stick.setPointerCapture(e.pointerId); drag(e); });
   stick.addEventListener('pointermove', e => { if (e.pointerId === dragging) drag(e); });
-  for (const kind of ['pointerup', 'pointercancel']) stick.addEventListener(kind, () => { dragging = null; });
+  for (const kind of ['pointerup', 'pointercancel']) stick.addEventListener(kind, () => { dragging = null; held = null; });
 
   addEventListener('keydown', e => {
     if (!buttonsOn() || mode !== 'duo' || e.repeat || e.ctrlKey || e.metaKey) return;
@@ -222,28 +228,33 @@ function padHud(c) {
   });
 
   // show the right buttons for what is happening
+  const shotButtons = all('#pads .shot'), runKeys = all('#pads .run'), intentButtons = all('#intents button');
+  const special = $('pads').querySelector('[data-s=special]'), knob = $('knob');
+  let shown = '';
   function sync() {
     const inMatch = mode === 'duo' && !!duo;
     const solo = inMatch && !!duo.cfg.solo;
     document.body.classList.toggle('pads-solo', buttonsOn() && solo && !duo.cfg.fielding);
     const show = buttonsOn() && inMatch && !duo.cfg.fielding && !aerial && !replay && !paused && duo.phase !== 'over';
-    $('pads').hidden = !show;
+    put($('pads'), 'hidden', !show);
     if (!show) { if (buttonsOn()) stepKeys.delete('arrowleft'), stepKeys.delete('arrowright'); return; }
     const live = duo.phase === 'live';
-    for (const b of all('#pads .shot')) b.hidden = live;
-    for (const b of all('#pads .run')) b.hidden = !live || !solo;
-    for (const id of ['moveBox', 'stick', 'intents']) $(id).style.visibility = live ? 'hidden' : '';
-    $('bowlBtn').hidden = duo.phase !== 'ready';
+    for (const b of shotButtons) put(b, 'hidden', live);
+    for (const b of runKeys) put(b, 'hidden', !live || !solo);
+    for (const id of ['moveBox', 'stick', 'intents']) put($(id).style, 'visibility', live ? 'hidden' : '');
+    put($('bowlBtn'), 'hidden', !(duo.phase === 'ready' || canHurry()));
     $('pads').classList.toggle('waiting', duo.phase !== 'bowl');
     const now = opts.loft ? 'loft' : play3.intent === 'soft' ? 'push' : 'stroke';
-    for (const b of all('#intents button')) b.classList.toggle('on', b.dataset.i === now);
-    $('pads').querySelector('[data-s=special]').innerHTML = `Special<br>${['', 'Scoop', 'Reverse', 'Heli'][trickFor(opts.aim)]}`;
-    const [sx, sy] = aimToStick(opts.aim), size = Math.hypot(sx, sy) || 1;
-    $('knob').style.left = `${50 + sx / size * 34}%`;
-    $('knob').style.top = `${50 + sy / size * 34}%`;
+    for (const b of intentButtons) b.classList.toggle('on', b.dataset.i === now);
+    const trick = ['', 'Scoop', 'Reverse', 'Heli'][trickFor(opts.aim)];
+    if (shown !== trick) { shown = trick; special.innerHTML = `Special<br>${trick}`; }
+    let [x, y] = held || aimToStick(opts.aim);
+    const size = Math.hypot(x, y) || 1, reach = held ? Math.min(size, 0.34) : 0.34;
+    put(knob.style, 'left', `${(50 + x / size * reach * 100).toFixed(1)}%`);
+    put(knob.style, 'top', `${(50 + y / size * reach * 100).toFixed(1)}%`);
     const risk = live ? dangerColour() : '';
-    for (const b of all('#pads .run')) {
-      if (b.dataset.r === '1' || b.dataset.r === '2') b.style.background = risk || '';
+    for (const b of runKeys) {
+      if (b.dataset.r === '1' || b.dataset.r === '2') { if (b.dataset.colour !== risk) { b.dataset.colour = risk; b.style.background = risk; } }
       b.classList.toggle('on', duo.calls[0] === +b.dataset.r);
     }
     // while waiting, the bat is held in front of him wherever he has walked to

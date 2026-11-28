@@ -188,11 +188,11 @@ function tick(dt) {
     owed -= TICK;
   }
 }
-let slow = 0;                       // smoothed time between frames, in ms
+let slow = 0, frames = 0;           // smoothed time between frames, in ms
 function loop(t) {
   const gap = t - last;
   if (last && gap < 250) slow = slow ? slow * 0.95 + gap * 0.05 : gap;
-  if (slow > 40 && GL.ok && !GL.isLow()) GL.setLow(true);
+  if (++frames > 90 && slow > 25 && GL.ok && !GL.isLow()) GL.setLow(true);   // under about 40 frames a second
   let dt = Math.min((t - last) / 1000 || 0, 0.1);   // a hidden tab never fast-forwards the match
   last = t;
   if (freeze > 0) { const held = Math.min(freeze, dt); freeze -= held; dt -= held; }

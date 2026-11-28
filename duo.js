@@ -62,6 +62,8 @@ function duoReset() {
   syncButtons();
 }
 
+// a moment after a ball is over, the next one can be called straight away
+const canHurry = () => !!duo && duo.phase === 'result' && duo.t < 1.1;
 function duoClick() {
   if (paused) return;
   if (replay) return stopReplay();
@@ -74,6 +76,7 @@ function duoClick() {
     return duoNew(duo.cfg);
   }
   if (duo.phase === 'bowl') return buttonsOn() ? false : swing();   // with buttons, a tap on the pitch never swings
+  if (canHurry()) { duo.phase = 'ready'; duoReset(); }        // no need to sit through the last ball
   if (duo.phase !== 'ready') return;
   if (duo.cfg.fielding) return fieldingStart();
   rec = []; recCount = 0;
@@ -81,7 +84,7 @@ function duoClick() {
   const d = bowlerMood(chooseDelivery());
   duo.delivery = d;
   duo.phase = 'runup'; duo.msg = '';
-  duo.t = d.kind === 'Pacer' ? 1.8 : 1.3;
+  duo.t = d.kind === 'Pacer' ? 1.25 : 0.95;
   duo.runup = duo.t;
 }
 

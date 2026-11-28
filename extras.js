@@ -67,10 +67,10 @@ function cue(words_, colour = '#fff', seconds = 1.4) {
 
 // ---------- contact ----------
 const CONTACT = {
-  'Sweet spot': { colour: '#ffd000', stop: 0.09, sound: [980, 260, 0.14, 0.4, 'triangle'] },
-  Good: { colour: '#4cc9f0', stop: 0.05, sound: [620, 160, 0.12, 0.3, 'triangle'] },
-  Mistimed: { colour: '#ff9f1c', stop: 0.025, sound: [210, 70, 0.17, 0.3, 'sine'] },
-  Edge: { colour: '#ff4d6d', stop: 0.04, sound: [1900, 1100, 0.06, 0.12, 'square'] }
+  'Sweet spot': { colour: '#ffd000', stop: 0.035, sound: [980, 260, 0.14, 0.4, 'triangle'] },
+  Good: { colour: '#4cc9f0', stop: 0.02, sound: [620, 160, 0.12, 0.3, 'triangle'] },
+  Mistimed: { colour: '#ff9f1c', stop: 0, sound: [210, 70, 0.17, 0.3, 'sine'] },
+  Edge: { colour: '#ff4d6d', stop: 0.015, sound: [1900, 1100, 0.06, 0.12, 'square'] }
 };
 const contactStyle = label => CONTACT[label] || CONTACT.Good;
 
