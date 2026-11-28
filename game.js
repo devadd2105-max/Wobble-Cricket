@@ -80,6 +80,7 @@ function out(why) {
 
 function setFielders() {
   fielderCount = Number(slider.value); countLabel.textContent = fielderCount;
+  if (mode === 'duo') return;       // duo.js moves its own fielders between balls
   loadBest(); score = 0; ball = null; msg = ''; state = 'title'; placeFielders();
 }
 

@@ -52,6 +52,7 @@ function duoClick() {
   if (aimClick()) return;
   if (!duo) return duoNew();
   if (duo.phase === 'over' && duo.t <= 0) {
+    if (duo.cfg.league) return document.getElementById('careerBtn').click();
     if (duo.cfg.rng) duo.cfg.rng = mulberry(duo.cfg.seed);
     return duoNew(duo.cfg);
   }
@@ -303,7 +304,7 @@ function duoDraw() {
   if (duo.msg && (duo.phase === 'result' || duo.phase === 'over')) text(duo.msg, 340, 150, 36, '#14213d');
   if (duo.phase === 'over') {
     g.fillStyle = 'rgba(10,20,40,.92)'; g.fillRect(180, 160, 540, 310);
-    text(`${duo.verdict}. Click to play again`.replace('!.', '!'), 450, 192, 22, '#fff');
+    text(`${duo.verdict}. Click ${duo.cfg.league ? 'for the league' : 'to play again'}`.replace('!.', '!'), 450, 192, 22, '#fff');
     drawWagon();
   }
 }
@@ -322,7 +323,7 @@ function setMode(next, quiet) {
   el('solo').className = next === 'solo' ? 'on' : '';
   el('duo').className = next === 'duo' ? 'on' : '';
   el('runs').hidden = el('help').hidden = next !== 'duo';
-  placeFielders(); syncButtons();
+  loadBest(); placeFielders(); syncButtons();
   el('share').hidden = true;
 }
 el('solo').addEventListener('click', () => setMode('solo'));
