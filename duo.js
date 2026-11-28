@@ -188,6 +188,8 @@ function stepField(dt) {
   duo.clock += dt;
   if (duo.cfg.fielding) return stepFielding(dt);
   stepRunning(dt);
+  // the winning run ends a chase at once, without waiting for the ball to come back
+  if (duo.cfg.target && !duo.cfg.zones && duo.done && duo.score + duo.done >= duo.cfg.target) { duo.running = false; return deadBall(`${duo.done} run${duo.done > 1 ? 's' : ''}`); }
   if (m.throwTo) return stepThrow(dt);
   if (m.held) {
     m.hold -= dt;
