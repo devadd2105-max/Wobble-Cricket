@@ -21,7 +21,9 @@ const SHOTS = [
 const SCENARIOS = [
   { name: '36 off 12 against yorkers', target: 36, overs: 2, wickets: 3, only: ['Yorker', 'Inswinging yorker', 'Good length'] },
   { name: 'Survive 5 overs on a day 5 pitch', survive: true, overs: 5, wickets: 2, wear: 1 },
-  { name: '12 off the last over', target: 12, overs: 1, wickets: 1 }
+  { name: '12 off the last over', target: 12, overs: 1, wickets: 1 },
+  { name: 'Last ball: 4 to win', target: 4, overs: 1, maxBalls: 1, wickets: 1 },
+  { name: 'Survive the over: express pace', survive: true, overs: 1, wickets: 1, express: 10, only: ['Yorker', 'Bouncer', 'Inswinging yorker', 'Outswinger'] }
 ];
 // Invented league players and teams
 const SQUAD = [
@@ -57,18 +59,20 @@ function mulberry(seed) {
 
 // A stat level for whoever is batting now
 function stat(name) {
-  if (!duo || !duo.cfg.solo || duo.cfg.quick) return 0;
+  if (!duo || !duo.cfg.solo || duo.cfg.quick || rewards.standard) return 0;
   const own = save.stats[STATS.indexOf(name)] || 0;
   const mate = duo.cfg.squad ? duo.cfg.squad[Math.min(duo.wickets, duo.cfg.squad.length - 1)][name] || 0 : 0;
   return own + mate;
 }
-const bat = () => (duo && duo.cfg.solo && !duo.cfg.quick ? BATS[save.bat] : BATS[0]);
+const bat = () => (duo && duo.cfg.solo && !duo.cfg.quick && !rewards.standard ? BATS[save.bat] : BATS[0]);
 
 // The bowler plans: set-up balls, and slower bouncers if you keep slogging
 function chooseDelivery() {
   const c = duo.cfg, rng = c.rng || Math.random;
   let list = DELIVERIES;
   if (c.only) list = list.filter(d => c.only.includes(d.name));
+  if (c.practice && c.drill && c.drill !== 'random') list = list.filter(d => d.name === c.drill);
+  if (c.tutorial) list = list.slice(0, 1);
   const find = n => list.find(d => d.name === n);
   let pick = list[Math.floor(rng() * list.length)];
   if (!c.rng) {                          // challenge matches keep a fixed sequence
@@ -81,8 +85,8 @@ function chooseDelivery() {
   const ramp = c.ramp ? 1 + Math.min(duo.balls * 0.012, 0.35) : 1;
   const between = ([a, b]) => a + rng() * (b - a);
   const wear = Math.min(1, (c.wear || 0) + duo.balls / 90);
-  return { ...pick, speed: Math.round(between(pick.kmh) * ramp), bounceAt: between(pick.pitch),
-    line: (rng() * 2 - 1) * 17,
+  return { ...pick, speed: c.tutorial ? 92 : Math.round(between(pick.kmh) * ramp) + (c.express || 0), bounceAt: between(pick.pitch),
+    line: c.tutorial ? 0 : (rng() * 2 - 1) * 17,
     deviate: (pick.turn || 0) * (1 + (rng() - 0.5) * wear) + (pick.seam || 0) * (rng() - 0.5) * 2 * (1 + wear),
     air: (pick.air || 0) * (opts.weather === 'Overcast' ? 1.6 : 1),
     kick: pick.kick * (1 + (rng() - 0.5) * wear * 0.6),
@@ -107,7 +111,14 @@ function shotFrom(hit) {
   let speed = (11 + 17 * swingSpeed) * (0.65 + 0.35 * quality) * power * shot.power;
   let lift = shot.loft ?? (opts.loft ? 0.62 : -0.15);
   let label = quality > 0.8 ? 'Sweet spot' : quality > 0.45 ? 'Good' : 'Mistimed';
+  // in 3D, meeting the ball late keeps it down and meeting it on the up lifts it
+  if (hit.phi !== undefined) lift += Math.max(-0.25, Math.min(0.6, hit.phi)) * 0.3;
   if (quality > 0.8 && play3.intent !== 'soft') speed = Math.max(speed, 28 * power);
+  // the drive pays for getting right to the line; trick shots pay for perfect timing
+  if (opts.shot === 0 && play3.intent !== 'soft') speed *= across <= 3 ? 1.07 : across > 8 ? 0.88 : 1;
+  if (opts.shot > 0 && quality > 0.8) speed *= 1.08;
+  // going aerial with the drive is a risk: only a well timed one clears the field
+  if (opts.shot === 0 && lift > 0.3) speed = quality > 0.93 ? Math.min(speed, 28.5 * power) : quality > 0.8 ? Math.min(speed * 0.88, 26 * power) : speed * 0.74;
   if (quality >= 0.15 && quality <= 0.3) {     // thick edge: it flies off at a strange angle
     label = 'Edge'; dir += (Math.random() < 0.5 ? -1 : 1) * 1.1; speed *= 0.75; lift = Math.max(lift, 0.45);
   }
@@ -153,8 +164,9 @@ function commentate(why, before) {
 
 function matchResult() {
   const c = duo.cfg;
+  if (c.practice || c.tutorial) return 'Practice over';
   if (c.quick) {
-    const key = 'wobbleQuick' + Math.min(duo.fewest, fielderCount);
+    const key = 'wobbleQuick' + Math.min(duo.fewest, fielderCount) + (prefs.preset === 'balanced' ? '' : prefs.preset);
     let top = 0;
     try { top = Number(localStorage.getItem(key)) || 0; localStorage.setItem(key, Math.max(top, duo.score)); } catch (e) {}
     return duo.score > top ? `New best: ${duo.score}` : `Out for ${duo.score}. Best ${top}`;
@@ -181,8 +193,8 @@ function leagueResult(won) {
 }
 
 function drawWagon() {
-  const cx = 450, cy = 320, k = 105 / ROPE;
+  const cx = 305, cy = 330, k = 105 / ROPE;
   dot(cx, cy, 108, '#4f9d52');
   for (const w of duo.wheel) line(cx - 10 * k, cy, cx + (w.x - CENTRE.x) * k, cy + w.y * k, 2, w.runs >= 6 ? '#e63946' : w.runs === 4 ? '#ffe066' : '#fff');
-  text('Wagon wheel: red 6, yellow 4, white other', cx, 450, 15, '#fff');
+  text('Wagon wheel: red 6, yellow 4, white other', cx, 456, 13, '#fff');
 }

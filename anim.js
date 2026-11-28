@@ -23,7 +23,12 @@ function watchMatch() {
   if (duo.phase !== FX.phase) {
     if (duo.phase === 'bowl') { FX.released = now; FX.bounced = false; }
     if (duo.phase === 'ready' || duo.phase === 'runup') FX.broke = null;
-    if (duo.phase === 'live') { FX.struck = now; burst(sized(P(body.neck.x + 60, body.neck.y + 30)), 10, ['#fff3b0', '#ffffff'], 130, 2.2, 300, 0.3); }
+    if (duo.phase === 'live') {
+      FX.struck = now;
+      const style = contactStyle(duo.shot && duo.shot.label), sweet = style === CONTACT['Sweet spot'];
+      const at = FX.hit && now - FX.hit.t < 0.5 ? FX.hit.at : sized(P(body.neck.x + 60, body.neck.y + 30));
+      if (!duo.cfg.fielding) burst(at.slice(), sweet ? 22 : 10, [style.colour, '#ffffff'], sweet ? 200 : 120, sweet ? 3 : 2.2, 300, 0.35);
+    }
     FX.phase = duo.phase;
   }
   if (ball && ball.bounced && !FX.bounced) { FX.bounced = true; const at = deliveryAt(ball); burst([at[0], 2, at[2]], 12, ['#d9c08f', '#bfa672'], 70, 3, 260, 0.45); }
@@ -87,7 +92,7 @@ function announce() {
   const pop = t < 0.22 ? ease(t / 0.22) * 1.18 : t < 0.34 ? 1.18 - ease((t - 0.22) / 0.12) * 0.18 : 1;
   g.save();
   g.globalAlpha = t > 1.4 ? (1.7 - t) / 0.3 : 1;
-  g.translate(W / 2, 310); g.scale(pop, pop); g.rotate(-0.05);
+  g.translate(W / 2, duo.phase === 'over' ? 100 : 310); g.scale(pop, pop); g.rotate(-0.05);
   g.font = 'italic 900 84px system-ui,sans-serif'; g.textAlign = 'center';
   g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = '#14213d'; g.strokeText(word, 0, 0);
   g.fillStyle = colour; g.fillText(word, 0, 0);

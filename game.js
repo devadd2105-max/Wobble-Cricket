@@ -161,11 +161,13 @@ function aim(e) {
   const r = cv.getBoundingClientRect();
   pointer.x = (e.clientX - r.left) * W / r.width;
   pointer.y = (e.clientY - r.top) * H / r.height;
-  const hit = play3.camera === 'side' ? planePoint(pointer.x, pointer.y) : { x: pointer.x, y: pointer.y };
+  if (mode === 'duo') return aim3(pointer.x, pointer.y);
+  const hit = play3.camera === 'broadcast' ? { x: pointer.x, y: pointer.y } : planePoint(pointer.x, pointer.y);
   if (hit) Object.assign(mouse, hit);
 }
 cv.addEventListener('pointermove', aim);
 cv.addEventListener('pointerdown', e => {
+  if (paused) return;
   aim(e);
   if (mode === 'duo') return duoClick();
   if (state === 'title' || (state === 'over' && wait <= 0)) start();
@@ -177,6 +179,7 @@ setFielders();
 // Physics always advances in 1/120 s steps, so high refresh screens are smooth and every device plays the same
 const TICK = 1 / 120;
 let last = 0, owed = 0;
+let paused = false, freeze = 0;     // the pause menu, and the tiny hit-stop when bat meets ball
 function tickReset() { owed = 0; }
 function tick(dt) {
   owed += dt;
@@ -190,8 +193,10 @@ function loop(t) {
   const gap = t - last;
   if (last && gap < 250) slow = slow ? slow * 0.95 + gap * 0.05 : gap;
   if (slow > 40 && GL.ok && !GL.isLow()) GL.setLow(true);
-  tick(Math.min((t - last) / 1000 || 0, 0.1));    // a hidden tab never fast-forwards the match
+  let dt = Math.min((t - last) / 1000 || 0, 0.1);   // a hidden tab never fast-forwards the match
   last = t;
+  if (freeze > 0) { const held = Math.min(freeze, dt); freeze -= held; dt -= held; }
+  if (!paused) { if (replay) replayStep(dt); else tick(dt); }
   if (mode === 'duo') duoDraw(); else draw();
   requestAnimationFrame(loop);
 }

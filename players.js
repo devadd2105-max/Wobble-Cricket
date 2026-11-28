@@ -12,7 +12,10 @@ const KITS = [
   kit('Aqua Wave', '#16a9c9', '#9aeaf5', '#8fe3f0', { band: '#0d6e86' }),
   kit('Heritage Cream', '#f6efdd', '#8d1f33', '#8d1f33'),
   kit('Forest Green', '#12652f', '#63d471', '#63d471', { pads: '#0f5528' }),
-  kit('Navy Pink', '#1d2266', '#ff3d9a', '#ff3d9a', { pads: '#1d2266' })
+  kit('Navy Pink', '#1d2266', '#ff3d9a', '#ff3d9a', { pads: '#1d2266' }),
+  // the last two are earned in shot challenges
+  kit('Sunset Orange', '#f3722c', '#5a189a', '#5a189a', { pads: '#5a189a' }),
+  kit('Midnight Teal', '#073b4c', '#06d6a0', '#06d6a0', { pads: '#073b4c' })
 ];
 const wearing = [0, 3];                       // kit of player 1 and player 2
 try {
@@ -84,8 +87,8 @@ function shoe(foot, F, k, detail) {
   if (detail) GL.limb(at(-3, -3), at(9, -3), 3 * k, '#8d99ae', false);
 }
 
-function glove(at, k, detail) {
-  GL.sphere(at, 6 * k, WHITE, [1, 1.15, 1], detail ? undefined : GL.COARSE);
+function glove(at, k, detail, colour = WHITE) {
+  GL.sphere(at, 6 * k, colour, [1, 1.15, 1], detail ? undefined : GL.COARSE);
   if (detail) GL.sphere([at[0], at[1] + 5 * k, at[2]], 4.2 * k, '#d9dde2', [1.2, 0.7, 1.2], GL.COARSE);
 }
 

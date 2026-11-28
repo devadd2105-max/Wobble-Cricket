@@ -100,6 +100,8 @@
     if (solo && inMatch) { $('duo').className = ''; $('careerBtn').className = quick ? '' : 'on'; } else $('careerBtn').className = '';
   }
   window.menuLayout = layout;
+  window.menuPlay = play;
+  window.menuQuick = () => quick();
 
   const quick = () => play({ quick: true, name: 'Bat until you are out', wickets: 1 });
   $('quick').addEventListener('click', quick);
@@ -121,8 +123,8 @@
     if (e.key === 'f') pick('foot', play3.foot === 'front' ? 'none' : 'front');
     if (e.key === 'b') pick('foot', play3.foot === 'back' ? 'none' : 'back');
   });
-  function pick(id, value) { $(id).value = value; play3[id] = value; }
-  for (const id of ['foot', 'intent', 'grip', 'camera']) $(id).addEventListener('change', e => { play3[id] = e.target.value; });
+  function pick(id, value) { $(id).value = value; play3[id] = value; if (id === 'foot' && stance) stance.stepped = false; }
+  for (const id of ['foot', 'intent', 'grip', 'camera']) $(id).addEventListener('change', e => { pick(id, e.target.value); e.target.blur(); });
   for (const [key, v] of Object.entries(VENUES)) make('option', v.name, $('venue')).value = key;
   let chosen = 'lords';
   try { chosen = localStorage.getItem('wobbleVenue') || chosen; } catch (e) {}
@@ -144,6 +146,11 @@
   const pad = $('pad');
   const move = e => {
     const r = pad.getBoundingClientRect();
+    if (mode === 'duo') {
+      if (stance && duo && duo.phase !== 'live' && !stance.swing)
+        stance.aim = { x: -0.8 + (e.clientX - r.left) / r.width * 1.7, y: 1.9 - (e.clientY - r.top) / r.height * 1.85 };
+      return;
+    }
     mouse.x = 40 + (e.clientX - r.left) / r.width * 340;
     mouse.y = 220 + (e.clientY - r.top) / r.height * 240;
   };

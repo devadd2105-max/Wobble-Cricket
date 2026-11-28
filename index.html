@@ -30,6 +30,12 @@
   .bar button{font-size:14px;padding:8px 12px}
   body{padding-bottom:200px}
   [hidden]{display:none!important}
+  body>p{margin:8px 130px}
+  @media (max-width:600px){body>p{margin:8px}}
+  #pause{position:fixed;inset:0;background:rgba(5,10,24,.78);display:flex;align-items:center;justify-content:center;z-index:5}
+  #pause>div{background:#14213d;border-radius:12px;padding:18px 24px;max-width:92vw;max-height:92vh;overflow:auto}
+  #pause ul{text-align:left;line-height:1.6;padding-left:18px;margin-bottom:0}
+  #coach b{background:#e9c46a;color:#111;border-radius:6px;padding:8px 12px}
 </style>
 </head>
 <body>
@@ -39,21 +45,43 @@
   <button id="solo">Classic</button>
   <button id="duo">2 players</button>
   <button id="careerBtn">Career</button>
+  <button id="tutorial">Tutorial</button>
+  <button id="practice">Practice</button>
+  <button id="replayBtn" disabled>Replay</button>
+  <button id="pauseBtn">Pause</button>
   <button id="sound">Sound off</button>
   <label>Fielders: <input id="fielders" type="range" min="0" max="9" value="3"> <b id="count">3</b></label>
 </div>
 <details id="settings">
-<summary>Ground, camera and kits</summary>
+<summary>Ground, camera, looks and rewards</summary>
 <div class="bar">
   <label>Ground <select id="venue"></select></label>
   <button id="aerial">View ground</button>
-  <label>Camera <select id="camera"><option value="side">Angled</option><option value="batter">Behind batter</option><option value="broadcast">Broadcast</option></select></label>
+  <label>Camera <select id="camera"><option value="batter">Behind batter</option><option value="side">Angled side</option><option value="broadcast">Broadcast</option></select></label>
 </div>
 <div class="bar">
   <label>Player 1 kit <select id="kit0"></select></label>
   <label>Player 2 kit <select id="kit1"></select></label>
 </div>
+<div class="bar">
+  <label>Ball trail <select id="trail"><option value="off">Off</option><option value="short">Short</option><option value="long">Long</option></select></label>
+  <label><input id="guide" type="checkbox"> Sweet-spot guide in practice</label>
+  <label><input id="standard" type="checkbox"> Standard stats (career upgrades off)</label>
+</div>
+<div class="bar">
+  <label>Stance <select id="stance"></select></label>
+  <label>Gloves <select id="gloves"></select></label>
+  <label>Bat sound <select id="batsound"></select></label>
+</div>
+<div class="bar" id="loadouts"></div>
+<div class="bar" id="goals"></div>
 </details>
+<div class="bar" id="coach" hidden><b id="coachText"></b> <button id="coachSkip">Skip tutorial</button></div>
+<div class="bar" id="drills" hidden>
+  <label>Bowl me <select id="drill"></select></label>
+  <button id="drillBat" class="on">Batting practice</button>
+  <button id="drillField">Fielding practice</button>
+</div>
 <div id="career" hidden></div>
 <div class="bar" id="share" hidden>Send this to your friend: <input id="link" readonly size="50" onfocus="this.select()"></div>
 <canvas id="c" width="900" height="500"></canvas>
@@ -64,23 +92,39 @@
   <label>Intent <select id="intent"><option value="soft">Soft hands</option><option value="normal" selected>Normal</option><option value="power">Power</option></select></label>
   <label>Grip <select id="grip"><option value="balanced">Balanced</option><option value="control">Control</option><option value="power">Power</option></select></label>
   <label>Weather <select id="weather"><option>Clear</option><option>Overcast</option><option>Dew</option></select></label>
+  <label>Field <select id="preset"></select></label>
 </div>
+<div class="bar" id="throws" hidden></div>
+<div id="pause" hidden role="dialog" aria-label="Paused"><div>
+  <h2>Paused</h2>
+  <button id="resume">Resume</button> <button id="restart">Restart</button> <button id="pauseSound">Sound off</button>
+  <ul>
+    <li>Click or tap: next ball. Move to aim the bat, click or tap (or space) to swing.</li>
+    <li>W A S D or arrows: step across, forward and back.</li>
+    <li>Tap the field map: choose where to hit.</li>
+    <li>1 / 2: run. 3: cancel or dive. 4: turn back. (Player 2: 9 / 0, 8, 7.)</li>
+    <li>L: loft. F / B: front or back foot. R: replay. P or Esc: pause.</li>
+  </ul>
+</div></div>
 <div class="bar" id="runs" hidden>
-  <span>Player 1 <button data-p="0" data-n="1">Run 1 [1]</button> <button data-p="0" data-n="2">Run 2 [2]</button> <button data-c>Cancel / Dive [3]</button></span>
-  <span id="p2">Player 2 <button data-p="1" data-n="1">Run 1 [9]</button> <button data-p="1" data-n="2">Run 2 [0]</button> <button data-c>Cancel / Dive [8]</button></span>
+  <span>Player 1 <button data-p="0" data-n="1">Run 1 [1]</button> <button data-p="0" data-n="2">Run 2 [2]</button> <button data-c>Cancel / Dive [3]</button> <button data-b>Turn back [4]</button></span>
+  <span id="p2">Player 2 <button data-p="1" data-n="1">Run 1 [9]</button> <button data-p="1" data-n="2">Run 2 [0]</button> <button data-c>Cancel / Dive [8]</button> <button data-b>Turn back [7]</button></span>
 </div>
-<div id="pad" hidden>Drag here to swing. Tap to bowl.</div>
-<p>Move the mouse (or drag) to swing. Click or tap to start. Protect your stumps and find the gaps.</p>
+<div id="pad" hidden>Tap to bowl. Tap here where and when to swing.</div>
+<p>Click or tap to be bowled to. <b>Move to aim</b> the bat, <b>click or tap to swing</b> (or press space). W A S D steps across, forward and back. Protect your stumps and find the gaps.</p>
 <p id="help" hidden>The player on strike holds the mouse. To run, <b>both</b> players must press a run button.</p>
 <script src="game.js"></script>
 <script src="duo.js"></script>
 <script src="career.js"></script>
 <script src="venues.js"></script>
 <script src="features.js"></script>
+<script src="extras.js"></script>
+<script src="bat3d.js"></script>
 <script src="gl.js"></script>
 <script src="players.js"></script>
 <script src="anim.js"></script>
 <script src="render3d.js"></script>
 <script src="menu.js"></script>
+<script src="modes.js"></script>
 </body>
 </html>

@@ -23,13 +23,46 @@ const project = p => { const c = toCam(p); return c[2] > NEAR ? screen(c) : null
 const SIZE = 0.55, ANCHOR = 89;               // everything shrinks towards the striker's stumps
 const sizedX = x => ANCHOR + (x - ANCHOR) * SIZE;
 const sized = p => [sizedX(p[0]), p[1] * SIZE, p[2] * SIZE];
+// The 3D batting space (metres) in the picture: life-size near the batter, then stretched to the bowler's end
+const UNIT = 50, NEAR_DEPTH = 2.5;
+const alongPitch = z => z <= NEAR_DEPTH ? ANCHOR + z * UNIT : ANCHOR + NEAR_DEPTH * UNIT + (z - NEAR_DEPTH) * (585 - ANCHOR - NEAR_DEPTH * UNIT) / (PITCH - NEAR_DEPTH);
+const depthAt = wx => wx <= ANCHOR + NEAR_DEPTH * UNIT ? (wx - ANCHOR) / UNIT : NEAR_DEPTH + (wx - ANCHOR - NEAR_DEPTH * UNIT) * (PITCH - NEAR_DEPTH) / (585 - ANCHOR - NEAR_DEPTH * UNIT);
+const world3 = (x, y, z) => [alongPitch(z), y * UNIT, x * UNIT];
+// A ball in the field, eased from the batting space into field distances as it travels away
+function fieldWorld(m, lift = 0) {
+  const from = duo.from, k = from ? Math.max(0, 1 - Math.hypot(m.x - from.x, m.y - from.y) / 7) : 0, s = M + (UNIT - M) * k;
+  return [m.x * M + (from ? (alongPitch(from.x) - from.x * M) * k : 0), m.z * s + lift * (1 - k), m.y * s];
+}
+
 // A bowled ball: true to the bat up close, then stretched out to the bowler's hand
 function deliveryAt(b) {
+  if (b.three) return world3(b.x, b.y, b.z);
   const x = b.x < 240 ? sizedX(b.x) : sizedX(240) + (b.x - 240) * (560 - sizedX(240)) / 400;
   return [x, (GROUND - b.y) * SIZE, (b.z || 0) * SIZE];
 }
 // A point in the old side view (px, py), before shrinking
 const P = (px, py, z = 0) => [px, GROUND - py, z];
+
+// The ray from the camera through a point on the screen
+function pointerRay(sx, sy) {
+  const a = (sx - W / 2) / FOCAL, b = (H / 2 - sy) / FOCAL;
+  return [0, 1, 2].map(i => cam.f[i] + cam.r[i] * a + cam.u[i] * b);
+}
+// Aim the bat: the point the pointer is over, on the upright plane where bat meets ball
+function aim3(sx, sy) {
+  if (!cam || !stance || !duo || (duo.phase === 'live') || (stance.swing && duo.phase === 'bowl')) return;
+  const dir = pointerRay(sx, sy), plane = contactPlane(stance);
+  let x, y;
+  if (Math.abs(dir[0]) > 0.5) {                 // looking along the pitch: height and line
+    const t = (alongPitch(plane) - cam.eye[0]) / dir[0];
+    x = (cam.eye[2] + dir[2] * t) / UNIT; y = (cam.eye[1] + dir[1] * t) / UNIT;
+  } else {                                      // looking from the side: height only, the line follows the ball
+    x = duo.arrive ? duo.arrive.x : 0;
+    const t = (x * UNIT - cam.eye[2]) / dir[2];
+    y = (cam.eye[1] + dir[1] * t) / UNIT;
+  }
+  stance.aim = { x: Math.max(-0.9, Math.min(1, x)), y: Math.max(0.05, Math.min(1.9, y)) };
+}
 
 // Where the pointer ray meets the swing plane (z = 0), in side-view pixels
 function planePoint(sx, sy) {
@@ -64,13 +97,62 @@ function wickets3(x) { GL.scaled(SIZE, x, () => {
   });
 }); }
 
-// The ragdoll batter and bat. He stands side-on: feet along the pitch, chest to the camera side.
+// The 3D batter: side-on, chest to the off side, hands and bat wherever the swing has them
+function batter3d(outfit) {
+  const s = stance, skin = SKINS[0], wide = rewards.stance === 'Wide base' ? 0.1 : 0, low = rewards.stance === 'Low crouch' ? 9 : 0;
+  // build in the full-size figure's units, then shrink with the rest of the players
+  const u = (x, y, z) => { const w = world3(x, y, z); return [ANCHOR + (w[0] - ANCHOR) / SIZE, w[1] / SIZE, w[2] / SIZE]; };
+  const F = [0, 0, 1], along = [1, 0, 0];
+  const p = s.pose || batPose(s), hands = p.hands;
+  const reachX = Math.max(-0.14, Math.min(0.2, (hands[0] - s.x) * 0.4)), reachZ = Math.max(-0.15, Math.min(0.2, (hands[2] - s.z) * 0.4));
+  const crouch = Math.max(0, 0.75 - p.at[1]) * 0.22;          // he bends his knees to low balls
+  GL.scaled(SIZE, ANCHOR, () => {
+    const hip = u(s.x + reachX * 0.4, 0.92 - crouch - low / 100, s.z + reachZ * 0.4);
+    const neck = u(s.x + reachX, 1.47 - crouch * 1.5 - low / 100, s.z + reachZ);
+    for (const side of [-1, 1]) {
+      const foot = u(s.x, 0.06, s.z + side * (0.25 + wide)), knee = u(s.x + 0.08, 0.5 - crouch * 0.5, s.z + side * (0.19 + wide * 0.6) + reachZ * 0.2);
+      const top = [hip[0] + 7 * side, hip[1], hip[2]];
+      tube(top, knee, 8.5, 6.5, outfit.trousers);
+      tube(knee, foot, 6.5, 5, outfit.trousers);
+      pad(knee, foot, F, along, 1, outfit.pads, true);
+      shoe(foot, F, 1, true);
+    }
+    torso(hip, neck, along, F, 1.05, outfit, true);
+    const grip = u(...hands), dir = batDir(p, s.phi);
+    for (const side of [-1, 1]) {
+      const shoulder = [neck[0] + 15 * side, neck[1] - 5, neck[2]];
+      const elbow = [(shoulder[0] + grip[0]) / 2, (shoulder[1] + grip[1]) / 2 - 10, (shoulder[2] + grip[2]) / 2 + 8];
+      const hand = u(hands[0] + dir[0] * 0.05 * side, hands[1] + dir[1] * 0.05 * side, hands[2] + dir[2] * 0.05 * side);
+      tube(shoulder, elbow, 6.5, 4.8, outfit.shirt);
+      tube(elbow, hand, 4.5, 3.4, skin);
+      GL.limb([0, 1, 2].map(i => elbow[i] * 0.3 + hand[i] * 0.7), hand, 7.6, outfit.band);
+      glove(hand, 1, true, GLOVES[rewards.glove]);
+    }
+    const on = k => u(...v3.add(hands, v3.mul(dir, k)));
+    GL.limb(on(-0.07), on(SIM.bat.from), 5, '#222222');
+    const facing = batFace(p, s.phi);
+    GL.blade(on(SIM.bat.from), on(SIM.bat.to), 12, 6, '#e9c46a', facing);
+    if (guideOn()) {                    // the sweet spot, marked on the bat in practice
+      const mid = SIM.bat.sweet;
+      GL.blade(on(mid - 0.07), on(mid + 0.07), 12.6, 6.6, '#ef233c', facing);
+    }
+    const head = u(s.x + reachX * 1.1, 1.69 - crouch * 1.5 - low / 100, s.z + reachZ * 1.1);
+    tube(neck, head, 4.5, 4.5, skin, 8);
+    head3(head, [0.82, 0, 0.57], [-0.57, 0, 0.82], skin, 1.1, true);       // eyes on the bowler
+  });
+}
+
+// The flat ragdoll batter of the Classic game
 function batter3(outfit) {
-  const b = body, dz = mode === 'duo' ? swingZ : 0, at = (p, z = 0) => P(p.x, p.y, z + dz), skin = SKINS[0];
+  const b = body, dz = 0, at = (p, z = 0) => P(p.x, p.y, z + dz), skin = SKINS[0];
   const F = [0, 0, 1], along = [1, 0, 0];
   const hip = at(b.hip), neck = at(b.neck);
+  // an unlocked stance changes only how he looks, never how he hits
+  const wide = rewards.stance === 'Wide base' ? 9 : 0, low = rewards.stance === 'Low crouch' ? 9 : 0;
+  hip[1] -= low;
   for (const [knee, foot, side] of [[b.kneeL, b.footL, -1], [b.kneeR, b.footR, 1]]) {
     const top = [hip[0] + 6 * side, hip[1], hip[2]], k = at(knee, 3), f = at(foot, 3);
+    k[0] += side * (wide * 0.6 + low * 0.4); f[0] += side * wide; k[1] -= low * 0.4;
     f[1] = Math.max(f[1], 5);
     tube(top, k, 8.5, 6.5, outfit.trousers);
     tube(k, f, 6.5, 5, outfit.trousers);
@@ -85,7 +167,7 @@ function batter3(outfit) {
     tube(shoulder, elbow, 6.5, 4.8, outfit.shirt);
     tube(elbow, hands, 4.5, 3.4, skin);
     GL.limb([elbow[0] * 0.3 + hands[0] * 0.7, elbow[1] * 0.3 + hands[1] * 0.7, elbow[2] * 0.3 + hands[2] * 0.7], hands, 7.6, outfit.band);
-    glove([hands[0], hands[1] + 3 * side, 6 + 3 * side + dz], 1, true);
+    glove([hands[0], hands[1] + 3 * side, 6 + 3 * side + dz], 1, true, GLOVES[rewards.glove]);
   }
   GL.limb(hands, P(bat_.ax, bat_.ay, 2 + dz), 5, '#222222');
   GL.blade(P(bat_.ax, bat_.ay, dz), P(bat_.bx, bat_.by, dz), BAT.width * 2, 9, '#e9c46a');
@@ -280,10 +362,10 @@ function present(focus = [CENTRE.x * M, 0, 0]) {
 function newFrame() { labels = []; GL.begin(); }
 
 // ---------- 1 player ----------
-const soloCamera = () => battingCamera([-215, 235, 500], [295, 55, -20]);
+const soloCamera = () => aerial ? aerialCamera() : play3.camera === 'broadcast' ? look([930, 230, 90], [120, 25, -5]) : look([-215, 235, 500], [295, 55, -20]);
 function battingCamera(eye, target) {
   if (aerial) return aerialCamera();
-  if (play3.camera === 'batter') return look([-270, 175, 95], [300, 30, -15]);
+  if (play3.camera === 'batter') return look([-190, 178, 40], [300, 30, 2]);
   if (play3.camera === 'broadcast') return look([930, 230, 90], [120, 25, -5]);
   look(eye, target);
 }
@@ -317,9 +399,10 @@ draw = function () {
 // ---------- 2 players and career ----------
 function duoCamera() {
   if (aerial || !duo || duo.phase !== 'live' || !duo.map) return battingCamera([-230, 250, 550], [310, 55, -20]);
-  const m = duo.map, at = [m.x * M, m.z * M + 7, m.y * M], mid = [(at[0] + 292) / 2, at[1] / 2, at[2] / 2];
+  const m = duo.map, at = fieldWorld(m, 7), mid = [(at[0] + 292) / 2, at[1] / 2, at[2] / 2];
   const dir = unit({ side: [-0.35, 0.5, 1], batter: [-1, 0.5, 0.15], broadcast: [1, 0.5, 0.15] }[play3.camera]);
   const keep = [at, [0, 0, 0], [585, 0, 0]];
+  if (duo.running || duo.progress) { const [a, b] = runnerSpots(); keep.push([a, 90, 38], [b, 90, -38]); }
   for (let d = 800; d < 14000; d *= 1.06) {
     look([mid[0] + dir[0] * d, mid[1] + dir[1] * d, mid[2] + dir[2] * d], mid);
     if (keep.every(p => { const q = project(p); return q && q.x > 30 && q.x < W - 30 && q.y > 55 && q.y < H - 30; })) return;
@@ -337,22 +420,132 @@ duoDraw = function () {
   drawBowler();
   drawFielders();
   if (duo.phase === 'live') {
-    const m = duo.map, at = [m.x * M, m.z * M + R, m.y * M];
+    const m = duo.map, at = fieldWorld(m, R);
     const gold = duo.shot && duo.shot.label === 'Sweet spot';
-    const trail = duo.trail.slice(-70);
-    trail.forEach((p, i) => { if (i % 4 === 0) GL.sphere([p.x * M, 5, p.y * M], 1 + 5 * i / trail.length, gold ? '#ffd000' : '#ffffff', [1, 1, 1], GL.COARSE); });
-    if (!m.held) ball3(at, 9);
+    const [keep, gap] = { off: [0, 1], short: [120, 5], long: [480, 14] }[prefs.trail];
+    const trail = keep ? duo.trail.slice(-keep) : [];
+    trail.forEach((p, i) => { if (i % gap === 0) GL.sphere([fieldWorld({ ...p, z: 0 })[0], 5, fieldWorld({ ...p, z: 0 })[2]], 1 + 5 * i / trail.length, gold ? '#ffd000' : '#ffffff', [1, 1, 1], GL.COARSE); });
+    // the ball grows a little as it leaves the batter, so it can still be seen far away
+    if (!m.held) { ball3(at, duo.from ? 5.25 + 3.75 * Math.min(1, Math.hypot(m.x - duo.from.x, m.y - duo.from.y) / 7) : 9); shadowDot(at); }
   }
-  if (ball) ball3(deliveryAt(ball), R * 0.75);
+  drawTail();
+  if (ball) { const at = deliveryAt(ball); ball3(at, R * 0.75); shadowDot(at); }
   drawBits();
   present(duo.phase === 'live' && duo.map ? [(duo.map.x * M + 292) / 2, 0, duo.map.y * M / 2] : [300, 0, 0]);
+  drawAim();
   finishPicture();
   if (aerial) return text(venue.name, W / 2, 40, 30);
-  const colour = dangerColour();
+  const colour = replay ? '' : dangerColour();
   for (const b of document.querySelectorAll('#runs button')) if (b.style.background !== colour) b.style.background = colour;
+  drawFlash();
+  if (replay) return replayHud();
   hud(duo.striker);
   announce();
+  moments();
 };
+
+// a dark spot right under the ball shows how far down the pitch and how high it is
+function shadowDot(at) {
+  if (at[1] > 400) return;
+  const r = 6 + at[1] * 0.03;
+  GL.face(Array.from({ length: 10 }, (_, i) => [at[0] + Math.cos(i * 0.628) * r, 3.4, at[2] + Math.sin(i * 0.628) * r]), 'rgba(10,15,25,.5)', true);
+}
+
+// Where the bat is aimed, and in practice where the ball will pitch and arrive
+function drawAim() {
+  if (duo.cfg.fielding || !['ready', 'runup', 'bowl'].includes(duo.phase) || replay) return;
+  const ring = (at, r, colour, width = 2) => {
+    const p = project(at);
+    if (!p) return;
+    g.strokeStyle = colour; g.lineWidth = width; g.beginPath(); g.arc(p.x, p.y, r * p.s, 0, 7); g.stroke();
+  };
+  const plane = contactPlane(stance);
+  ring(world3(stance.aim.x, stance.aim.y, plane), 7, 'rgba(255,255,255,.9)');
+  ring(world3(stance.aim.x, stance.aim.y, plane), 1.5, 'rgba(255,255,255,.9)');
+  if (guideOn() && duo.phase === 'bowl' && duo.arrive) {
+    const a = duo.arrive;
+    ring(world3(a.x, a.y, a.z), 9, '#ffd000', 3);
+    if (a.bounce && !ball.bounced) ring(world3(a.bounce.x, 0.02, a.bounce.z), 11, 'rgba(255,208,0,.7)', 2);
+  }
+}
+
+// a short trail behind the ball on its way to the bat
+const tail = [];
+function drawTail() {
+  if (!ball || duo.phase !== 'bowl' || prefs.trail === 'off') { tail.length = 0; return; }
+  tail.push(deliveryAt(ball));
+  const keep = prefs.trail === 'long' ? 22 : 10;
+  while (tail.length > keep) tail.shift();
+  tail.forEach((p, i) => { if (i < tail.length - 1) GL.sphere(p, 0.8 + 3 * i / tail.length, '#ffd6d6', [1, 1, 1], GL.COARSE); });
+}
+
+// a ring that bursts from the point of contact, coloured by how well it was hit
+function drawFlash() {
+  const h = FX.hit, age = h ? performance.now() / 1000 - h.t : 9;
+  if (age > 0.45 || duo.phase !== 'live') return;
+  const p = project(h.at);
+  if (!p) return;
+  const style = contactStyle(h.label);
+  g.save();
+  g.globalAlpha = 1 - age / 0.45;
+  g.strokeStyle = style.colour; g.lineWidth = h.label === 'Sweet spot' ? 6 : 3;
+  g.beginPath(); g.arc(p.x, p.y, 10 + age * (h.label === 'Sweet spot' ? 150 : 80), 0, 7); g.stroke();
+  words(h.label.toUpperCase(), p.x, p.y - 34, 18, style.colour, 'center', 900);
+  g.restore();
+}
+
+// Why the ball went where it did
+function contactCard() {
+  const c = duo.contact;
+  if (!c || (duo.phase !== 'live' && duo.phase !== 'result')) return;
+  const x = 674, y = 382, style = contactStyle(c.label);
+  plate(x, y, 214, 106, 'rgba(10,18,38,.86)');
+  words(c.label, x + 10, y + 20, 15, style.colour);
+  words(c.timing, x + 204, y + 20, 13, '#ffffff', 'right', 700);
+  // a little bat, handle on the left, with a dot where the ball met it
+  g.fillStyle = '#222'; g.fillRect(x + 12, y + 34, 34, 6);
+  plate(x + 46, y + 29, 156, 16, '#e9c46a');
+  g.fillStyle = 'rgba(239,35,60,.45)'; g.fillRect(x + 46 + 156 * 0.6, y + 29, 156 * 0.2, 16);
+  dot(x + 46 + 156 * Math.max(0.03, Math.min(0.97, c.at)), y + 37, 6, '#c1121f');
+  words(c.where, x + 10, y + 62, 12, '#9fb4d8', 'left', 600);
+  words(c.line, x + 10, y + 80, 12, '#9fb4d8', 'left', 600);
+  words(`Went ${c.way}`, x + 10, y + 98, 12, '#ffffff', 'left', 700);
+}
+
+function replayHud() {
+  chip(`REPLAY  ${duo.delivery ? duo.delivery.name : ''}  (click to skip)`, 12, 12, '#ffd166');
+  contactCard();
+  if (replay && replay.i >= duo.last.frames.length) text(duo.last.why, 450, 140, 34);
+}
+
+// cue chips, the last-ball banner and big celebrations
+function moments() {
+  const now = performance.now() / 1000, q = duo.cue, party = duo.party;
+  if (q && now < q.until) {
+    g.font = '800 18px system-ui,sans-serif';
+    const w = g.measureText(q.text).width + 28;
+    plate(340 - w / 2, 190, w, 30, 'rgba(10,18,38,.88)');
+    words(q.text, 340, 211, 18, q.colour, 'center');
+  }
+  const need = lastBall();
+  if (need > 0 && duo.phase !== 'live') {
+    const beat = 1 + Math.sin(now * 7) * 0.05;
+    text(`LAST BALL  -  ${need} to win`, 450, 100, 30 * beat, '#ffd60a');
+    if (duo.phase === 'runup') crowd(0.25 + 0.2 * (1 - Math.max(0, duo.t) / duo.runup));
+  }
+  if (party && now - party.t < 3) {
+    const t = now - party.t, pop = t < 0.25 ? ease(t / 0.25) : 1;
+    g.save(); g.globalAlpha = t > 2.5 ? (3 - t) * 2 : 1; g.translate(450, 385); g.scale(pop, pop);
+    g.font = 'italic 900 52px system-ui,sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = '#14213d';
+    g.strokeText(party.word, 0, 0); g.fillStyle = '#ffd60a'; g.fillText(party.word, 0, 0); g.restore();
+  }
+}
+
+// where the two batters are along the pitch while they run
+function runnerSpots() {
+  const span = FAR_X - NEAR_X - 130, at = k => Math.min(1, duo.progress + duo.heads[k]);
+  return [NEAR_X + 30 + span * at(0), FAR_X - 100 - span * at(1)];
+}
 
 function drawBatters() {
   const on = duo.striker, off = 1 - on;
@@ -364,15 +557,15 @@ function drawBatters() {
   if (moved) {
     // the two batters run in separate lanes so they do not overlap
     const p = duo.progress, going = duo.running, swing = going ? Math.sin(p * 26) : 0;
+    const [onX, offX] = runnerSpots();
     const dive = going && duo.dived ? 1.08 : 0, lean = dive || (going ? 0.24 : 0);
     const forward = duo.returning ? Math.PI : 0, bob = going && !dive ? Math.abs(Math.cos(p * 26)) * 3 : 0;
     const run = { swing: dive ? 0.3 : swing, lean, y: bob + hop, cheer: happy };
-    person(NEAR_X + 30 + (FAR_X - NEAR_X - 130) * p, 38, KITS[wearing[on]], name(on), run.swing, 1, { ...kitted(on), ...run, face: forward });
-    person(FAR_X - 100 - (FAR_X - NEAR_X - 130) * p, -38, KITS[wearing[off]], name(off), -run.swing, 1, { ...kitted(off), ...run, face: Math.PI - forward });
+    person(onX, 38, KITS[wearing[on]], name(on), run.swing, 1, { ...kitted(on), ...run, face: forward });
+    person(offX, -38, KITS[wearing[off]], name(off), -run.swing, 1, { ...kitted(off), ...run, face: Math.PI - forward });
     return;
   }
-  GL.scaled(SIZE, ANCHOR, () => batter3(KITS[wearing[on]]));
-  label3(name(on), sized(P(body.head.x, body.head.y - 34)));
+  batter3d(KITS[wearing[on]]);
   // the partner backs up as the bowler lets go, and punches the air after a boundary
   const backing = duo.phase === 'bowl' ? Math.min((FX.now - FX.released) * 60, 34) : 0;
   person(540 - backing, -38, KITS[wearing[off]], name(off), backing && backing < 34 ? Math.sin(backing / 4) * 0.6 : 0, 1,
@@ -383,6 +576,7 @@ function drawBatters() {
 function drawBowler() {
   const d = duo.delivery, them = opposition(), skin = SKINS[1], CREASE = 566;
   const tag = d ? d.kind : '';
+  if (duo.cfg.fielding) return;
   if (d && duo.phase === 'runup') {
     const left = Math.max(duo.t / duo.runup, 0), pace = d.kind === 'Pacer';
     const x = CREASE + left * (pace ? 380 : 160);
@@ -402,6 +596,8 @@ function drawBowler() {
     { skin, cheer: out, y: out ? Math.abs(Math.sin((FX.now - FX.ended) * 9)) * 12 : 0 });
 }
 
+const guideOn = () => !!(prefs.guide && duo && (duo.cfg.practice || duo.cfg.tutorial));
+
 function drawFielders() {
   const them = opposition(), live = duo.phase === 'live', m = duo.map;
   const out = (duo.phase === 'result' || duo.phase === 'over') && /^(Bowled|Caught|Run out)/.test(duo.msg);
@@ -415,7 +611,7 @@ function drawFielders() {
     else if (out) { o.cheer = true; o.y = Math.abs(Math.sin((FX.now - FX.ended) * 8 + i)) * 11; }
     else if (keeper && !live) o.crouch = duo.phase === 'ready' ? 0.5 : 1;
     else if (!live) o.crouch = duo.phase === 'ready' ? 0 : 0.5;          // on their toes as the bowler comes in
-    if (live && m && m.held === f) {                       // gathers, then winds up to throw
+    if (live && m && m.held === f && !duo.cfg.fielding) {  // gathers, then winds up to throw
       o.face = Math.atan2(-f.y, (f.x > PITCH / 2 ? PITCH : 0) - f.x);
       o.arm = 0.4 + ease(1 - m.hold / 0.7) * 2.9; o.lean = m.hold > 0.45 ? 0.6 : 0.1;
       ball3(handAt(f.x * M, f.y * M, o.face, o.arm, 1.2 * SIZE), 6);
@@ -437,7 +633,9 @@ function scorebug(c) {
   plate(12, 12, 430, 44, 'rgba(10,18,38,.9)');
   plate(12, 12, 8, 44, kitNow.slash || kitNow.shirt);
   words(`${duo.score}-${duo.wickets}`, 32, 43, 28, '#ffffff');
-  words(c.target ? `Target ${c.target}` : 'Score', 130, 30, 13, '#9fb4d8'); words(`Wickets ${duo.wickets} of ${c.wickets}`, 130, 49, 13, '#9fb4d8');
+  const head = c.fielding ? 'Run outs' : c.practice ? 'Practice' : c.tutorial ? 'Tutorial' : c.target ? `Target ${c.target}` : 'Score';
+  const sub_ = c.fielding ? `Chance ${Math.min(duo.balls + 1, CHANCES)} of ${CHANCES}` : c.practice || c.tutorial ? `Out ${duo.wickets} times` : `Wickets ${duo.wickets} of ${c.wickets}`;
+  words(head, 130, 30, 13, '#9fb4d8'); words(sub_, 130, 49, 13, '#9fb4d8');
   words(`Overs ${Math.floor(duo.balls / 6)}.${duo.balls % 6}${c.overs ? '/' + c.overs : ''}`, 245, 30, 13, '#ffd166');
   if (duo.bonus) words(`Bonus ${duo.bonus}`, 245, 49, 13, '#9fb4d8');
   // the balls of this over
@@ -461,20 +659,43 @@ function hud(on) {
   chip(windText(duo.wind), 12, 466, '#ffffff');
   if (duo.rule) text(`Mystery over: ${duo.rule.name}`, 450, 485, 16, '#ffd166');
   if (duo.phase === 'ready') text(c.solo ? `${c.name || 'Your innings'}: click when ready` : `Player ${on + 1} on strike: click when ready`, 340, 140, 22);
-  if (duo.phase === 'live') {
+  if (duo.phase === 'live' && c.fielding) {
+    const m = duo.map;
+    for (const [end, name_, x] of [[0, "Striker's end", 200], [PITCH, "Bowler's end", 520]]) {
+      const left = toGo(end) * RUN_TIME;
+      plate(x - 105, 396, 210, 50, 'rgba(10,18,38,.86)');
+      words(name_, x, 416, 15, '#ffffff', 'center');
+      words(`runner ${left.toFixed(2)} s away, ${Math.round(Math.hypot((m.held || duo.field[0]).x - end, (m.held || duo.field[0]).y))} m throw`, x, 436, 12, '#ffd166', 'center', 600);
+    }
+  } else if (duo.phase === 'live') {
     const waiting = duo.calls[0] ? 'P1 says run. Player 2?' : duo.calls[1] ? 'P2 says run. Player 1?' : '';
     const danger = !duo.running ? 'Safe in the crease' : duo.map.throwTo ? 'DANGER: throw coming' : duo.map.held ? 'Careful: ball fielded' : 'Ball still loose';
     text(danger, 340, 170, 18);
-    text(duo.running ? `Running! ${duo.done} done` : waiting || `Run? ${duo.done} done`, 340, 140, 28);
+    text(duo.running ? `${duo.returning ? 'Going back' : 'Running'}! ${duo.done} done` : waiting || `Run? ${duo.done} done`, 340, 140, 28);
+    const risk = RISK[runRisk()];
+    if (risk) {
+      const label_ = `${duo.returning ? 'Getting back' : duo.running ? 'This run' : 'A run now'}: ${risk[0]}`;
+      g.font = '800 16px system-ui,sans-serif';
+      const w = g.measureText(label_).width + 24;
+      plate(340 - w / 2, 86, w, 26, risk[1]);
+      words(label_, 340, 105, 16, '#0b1326', 'center');
+    }
   }
   if (duo.msg && !/^(SIX|FOUR)!$/.test(duo.msg) && (duo.phase === 'result' || duo.phase === 'over')) text(duo.msg, 340, 140, 36);
   if (duo.comment && duo.phase !== 'live') text(duo.comment, 340, 180, 20);
-  if (duo.phase !== 'live') text('Tap map to aim', 812, 200, 12);
+  if (duo.phase !== 'live' && !c.fielding) text('Tap map to aim', 812, 200, 12);
+  if (duo.phase !== 'over') contactCard();
   if (duo.phase === 'over') {
     g.fillStyle = 'rgba(10,20,40,.92)'; g.fillRect(180, 160, 540, 310);
     text(`${duo.verdict}. Click ${c.league ? 'for the league' : 'to play again'}`.replace('!.', '!'), 450, 192, 22);
+    if (c.fielding) return;
     drawWagon();
-    breakdown().forEach((t, i) => text(t, 450, 215 + i * 18, 14));
+    text('Innings summary', 570, 232, 17, '#ffd166');
+    breakdown().forEach((t, i) => {
+      g.font = 'bold 13px system-ui,sans-serif';
+      const size = Math.min(13, 13 * 290 / g.measureText(t).width);
+      text(t, 570, 258 + i * 24, size);
+    });
   }
 }
 soloCamera();

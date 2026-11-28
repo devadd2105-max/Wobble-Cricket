@@ -3,33 +3,49 @@
 A 3D physics cricket game in plain JavaScript and WebGL 2, with no libraries.
 The first 2D edition is in [Wobble-Cricket-Original](https://github.com/devadd2105-max/Wobble-Cricket-Original).
 
-**Play:** open `index.html`. Move the mouse (or drag) to swing; click to start.
+**Play:** open `index.html`. Click for a ball, **move to aim** the bat (line and height), **click or tap to swing**
+(or press space). W A S D steps across, forward and back. P pauses, R replays the last ball.
 
 ## Modes
-- **1 player:** bat until you are out. Run with keys 1 and 2, cancel or dive with 3.
+- **1 player:** bat until you are out. Run with keys 1 and 2, cancel or dive with 3, turn back with 4.
 - **2 players:** same device, one batter each. Both press run (keys 1/2 and 9/0); if they differ, they run 1.
-- **Career:** scenarios, net survival, challenge links, a drafted league, coins, skills and bats.
-- **Classic:** the original flat rules with fielders hovering in the swing plane.
+- **Career:** scenarios (including a last-ball chase and surviving an express over), nets with a moving target,
+  challenge links, a drafted league, coins, skills and bats. "Standard stats" switches upgrades off.
+- **Tutorial:** five short steps. **Practice:** repeat any delivery, or practise run-outs by choosing the end and the throw.
+- **Classic:** the original flat game with fielders hovering in the swing plane.
 
-## Batting
-The ball has line, swing and turn. The batter reaches across to the line, but late movement can beat him.
-Tap the corner map to aim, toggle lofted shots (L), and pick shot, feet, intent and grip.
-Scoop, helicopter, reverse sweep and power hitting score quickly but get you out more often.
+## Batting is simulated in 3D
+The bowler, ball, bat and batter share one space. The ball leaves the bowler's hand, swings, bounces and turns;
+the bat swings through an arc in depth; the shot comes from where and when they meet.
+- Timing: late goes to the off side and stays down, early goes to leg and lifts.
+- Aim: off the middle of the blade, or toe or handle, loses power. A contact card shows what happened.
+- A drive is rewarded for being in line. Lofted drives need good timing. Scoop, reverse sweep, helicopter and
+  power hitting pay more when perfect and get you out when not.
+
+## Running and fielding
+A SAFE / TIGHT / LIKELY OUT estimate (not a promise) shows before and during a run. Dives are a gamble: too early
+and the batter crawls in. Fielders are quick, strong-armed or safe-handed, and can fumble a fast ball.
+Field settings: balanced, attacking, defensive, protect the boundary.
 
 ## Rules
 Bowled, caught and run out. Fours and sixes. Odd runs and the end of an over change the strike.
 LBW, wides, no balls, byes and stumpings are not included.
 
 ## Looks
-Ten kits (pick them under "Ground, camera and kits"), six grounds including stylised Lord's and Chepauk,
+Ten kits plus two earned in shot challenges (with stances, gloves and bat sounds), three saved loadouts, six grounds including stylised Lord's and Chepauk,
 three cameras and a "View ground" fly-around. Slow devices drop to a smaller picture without shadows.
 
 ## How it works
-- `gl.js`: a small WebGL 2 renderer with lighting and a sun shadow map.
-- `players.js`: the kits and the player model, built from simple solid shapes.
-- `anim.js`: animations and effects (bursts, banners, camera smoothing, sky and floodlight glow). Physics runs in fixed 1/120 s ticks.
-- **Batter and bat:** a Verlet ragdoll and a damped-spring bat.
-- **Physics:** fixed 1/120 s steps with substeps, so every screen refresh rate plays the same.
+- `bat3d.js`: the 3D batting simulation, in metres, with no drawing code.
+- `duo.js`: the match, running and fielding. `extras.js`: feedback, risk estimate, rewards, replay, fielding practice.
+- `modes.js`: pause, tutorial, practice and settings. `menu.js`: modes and career menus.
+- `gl.js`: a small WebGL 2 renderer with lighting and a sun shadow map. `render3d.js`: cameras, players and graphics.
+- `players.js`: kits and player models. `anim.js`: animations and effects.
+- Physics runs in fixed 1/120 s ticks with substeps, so every screen refresh rate plays the same.
+
+## Not done
+Playtesting by people. Real-phone, audio and high-refresh checks. LBW, wides, no balls, byes and stumpings.
+Fielding is hands-on only in fielding practice.
 
 Inspired by the physics cricket genre, including Bennett Foddy's *Little Master Cricket*.
 All code and art here are original.

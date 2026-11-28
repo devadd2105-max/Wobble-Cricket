@@ -108,10 +108,11 @@ const GL = (() => {
       for (let j = 1; j + 1 < sides; j++) face([point(r, circle[0]), point(r, circle[j]), point(r, circle[j + 1])], paint);
     }
   }
-  // a flat blade from a to b: `wide` in the direction of the swing plane, `deep` towards the camera
-  function blade(a, b, wide, deep, colour) {
-    const axis = unit(sub3(b, a)), across = unit(cross(axis, [0, 0, 1]));
-    const c = (p, s, t) => [p[0] + across[0] * s * wide / 2, p[1] + across[1] * s * wide / 2, p[2] + t * deep / 2];
+  // a flat blade from a to b: `deep` thick along `facing`, `wide` the other way
+  function blade(a, b, wide, deep, colour, facing = [0, 0, 1]) {
+    const axis = unit(sub3(b, a)), d = dot3(facing, axis);
+    const normal = unit([0, 1, 2].map(i => facing[i] - axis[i] * d)), across = unit(cross(axis, normal));
+    const c = (p, s, t) => [0, 1, 2].map(i => p[i] + across[i] * s * wide / 2 + normal[i] * t * deep / 2);
     for (const [s0, t0, s1, t1] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) face([c(a, s0, t0), c(b, s0, t0), c(b, s1, t1), c(a, s1, t1)], colour);
     for (const p of [a, b]) face([c(p, -1, -1), c(p, 1, -1), c(p, 1, 1), c(p, -1, 1)], colour);
   }
