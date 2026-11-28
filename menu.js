@@ -126,6 +126,7 @@
   });
   function pick(id, value) { $(id).value = value; play3[id] = value; if (id === 'foot' && stance) stance.stepped = false; }
   for (const id of ['foot', 'intent', 'grip', 'camera']) $(id).addEventListener('change', e => { pick(id, e.target.value); e.target.blur(); });
+  $('camera').addEventListener('change', e => { prefs.camera = e.target.value; storePrefs(); });
   for (const [key, v] of Object.entries(VENUES)) make('option', v.name, $('venue')).value = key;
   let chosen = 'lords';
   try { chosen = localStorage.getItem('wobbleVenue') || chosen; } catch (e) {}

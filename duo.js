@@ -126,7 +126,10 @@ function footMove() {
 const footTarget = () => play3.foot === 'front' ? 1.85 : play3.foot === 'back' ? 0.75 : SIM.crease.start.z;
 function swing() {
   if (!duo || duo.phase !== 'bowl' || paused || replay) return false;
-  return startSwing(stance);
+  const gone = ball && ball.z < contactPlane(stance);        // already past him
+  const swung = startSwing(stance);
+  if (swung && gone) stance.swing.missed = true;
+  return swung;
 }
 
 // The contact becomes a shot, starting from exactly where bat met ball
@@ -267,10 +270,13 @@ function stepThrow(dt) {
   if (duo.running) {
     // now and then the throw misses the stumps and runs away for an overthrow
     if (Math.random() < 0.1) {
-      if (!backedUp(m)) { duo.score += 1; cue('Wild throw: rushed it', '#ff9f1c'); return deadBall('Overthrow! +1'); }
+      if (!backedUp(m)) { duo.score += 1; duo.striker = 1 - duo.striker; cue('Wild throw: rushed it', '#ff9f1c'); return deadBall('Overthrow! +1'); }
       cue('Wild throw, but it is backed up', '#7df9d0');
       return deadBall(`${duo.done} run${duo.done === 1 ? '' : 's'}`);
     }
+    // the one out is whoever was heading for the broken end; the new batter takes that end
+    const out = (end.x === PITCH) !== duo.returning ? duo.striker : 1 - duo.striker;
+    duo.outWho = out; duo.striker = end.x === 0 ? out : 1 - out;
     return wicket('Run out!');
   }
   deadBall(duo.done ? `${duo.done} run${duo.done === 1 ? '' : 's'}` : 'No run');
@@ -279,6 +285,7 @@ function stepThrow(dt) {
 function wicket(why) {
   duo.score += duo.done;               // completed runs still count on a run out
   duo.outs[why] = (duo.outs[why] || 0) + 1;
+  if (why === 'Caught!') duo.striker = duo.strikerAtStart ?? duo.striker;    // runs begun before a catch do not count
   duo.wickets++; duo.running = false; duo.progress = 0;
   finishBall(why);
 }
@@ -301,7 +308,8 @@ function finishBall(why) {
   duo.card[faced].r += duo.score - before; duo.card[faced].b++;
   duo.stand.r += duo.score - before; duo.stand.b++;
   duo.marks.push(/^(Bowled|Caught|Run out)/.test(why) ? 'W' : duo.score - before);
-  if (/^(Bowled|Caught|Run out)/.test(why)) duo.outEnd = faced;
+  if (/^(Bowled|Caught|Run out)/.test(why)) duo.outEnd = duo.outWho ?? faced;
+  delete duo.outWho;
   commentate(why, before);
   duo.balls++;
   ballStats(why, duo.score - before, before);

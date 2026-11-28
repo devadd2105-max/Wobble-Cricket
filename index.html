@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wobble Cricket</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23c1121f'/%3E%3Cpath d='M8 5q7 11 0 22M24 5q-7 11 0 22' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
 <style>
   body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#24406e,#0b1326 70%) fixed;color:#fff;font-family:system-ui,sans-serif;text-align:center}
   #stage{position:relative;margin:0 auto;container-type:inline-size;width:min(100vw - 276px,(100vh - 80px)*1.8);min-width:320px;max-width:99vw;user-select:none;-webkit-user-select:none}
@@ -122,6 +123,23 @@
     #pads .shot[data-s=special],#pads .run[data-r=back]{left:43cqw;top:29cqw;font-size:2.6cqw}
     #pads .shot[data-s=leave],#pads .run[data-r="2"]{left:81cqw;top:29cqw}
     #pads #bowlBtn{left:63cqw;right:auto;top:30cqw;width:15cqw;height:15cqw;border-radius:50%}
+  }
+  /* fingers need at least 40px to hit */
+  @media (pointer:coarse){
+    #corner{top:min(14.1cqw,19.4cqw - 40px)}
+    #corner button{min-height:40px;min-width:40px}
+    #moveBox{top:19.8cqw}
+    #intents{top:min(28.8cqw,32.4cqw - 40px)}
+    #pads #intents button{height:max(3.6cqw,40px)}
+    #pads #bowlBtn{top:min(21.8cqw,26cqw - 40px)}
+  }
+  @media (pointer:coarse) and (orientation:portrait) and (max-width:700px){
+    #corner{top:120cqw}
+    #corner button{min-width:44px}
+    #moveBox{top:0}
+    #intents{top:0}
+    #pads #intents button{height:max(9cqw,40px)}
+    #pads #bowlBtn{top:30cqw}
   }
 </style>
 </head>

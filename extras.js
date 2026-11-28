@@ -2,7 +2,7 @@
 // Game feel and match craft: contact feedback, running risk, fielder strengths, field settings,
 // match moments, shot-mastery rewards, last-ball replay and fielding practice.
 
-const prefs = { trail: 'short', guide: true, preset: 'balanced', controls: 'buttons', radar: true };
+const prefs = { trail: 'short', guide: true, preset: 'balanced', controls: 'buttons', radar: true, camera: 'shoulder' };
 try {
   const s = JSON.parse(localStorage.getItem('wobblePrefs')) || {};
   if (['off', 'short', 'long'].includes(s.trail)) prefs.trail = s.trail;
@@ -10,6 +10,7 @@ try {
   if (typeof s.guide === 'boolean') prefs.guide = s.guide;
   if (s.controls === 'aim') prefs.controls = 'aim';
   if (s.radar === false) prefs.radar = false;
+  if (['shoulder', 'broadcast', 'batter', 'side'].includes(s.camera)) prefs.camera = s.camera;
 } catch (e) {}
 // on-screen buttons like a mobile cricket game, or the older move-to-aim
 const buttonsOn = () => prefs.controls !== 'aim';

@@ -29,8 +29,11 @@ function playShot(kind) {
   const off = foot !== 'none' && want && foot !== want ? (want === 'front' ? 0.07 : -0.07) : 0;
   stance.aim = { x: at.x + (Math.random() - 0.5) * 0.02, y: at.y + off + (Math.random() - 0.5) * 0.02 };
   duo.meter = { err: (toContact() - SWING_LEAD) * toughness(duo.delivery) };      // + means pressed too early
+  const gone = toContact() < 0;               // already past him: he can swing, but not reach it
   stance.pose = batPose(stance);
-  return startSwing(stance);
+  const swung = startSwing(stance);
+  if (swung && gone) { stance.swing.missed = true; cue('Too late', '#ff9f1c', 0.8); }
+  return swung;
 }
 
 // ---------- the joystick: screen directions to field directions, for each camera ----------
@@ -132,7 +135,7 @@ function scoreBar(c) {
 function padHud(c) {
   // the field radar, top left
   if (prefs.radar) { g.save(); g.translate(62, 62); g.scale(0.47, 0.47); g.translate(-780, -120); drawMap(); g.restore(); }
-  if (duo.phase !== 'over') { timingMeter(); deliveryCard(); }
+  if (duo.phase !== 'over' && !duo.cfg.fielding) { timingMeter(); deliveryCard(); }   // no batting in fielding practice
   if (duo.shot && duo.phase === 'live') chip(`${duo.shot.label} ${Math.round(duo.shot.quality * 100)}%`, 124, 12, duo.shot.label === 'Sweet spot' ? '#ffd000' : '#ffffff');
   if (duo.phase !== 'over') scoreBar(c);
 }
@@ -296,6 +299,9 @@ function padHud(c) {
   }
   const watch = () => { sync(); requestAnimationFrame(watch); };
   $('fullBtn').hidden = $('cornerFull').hidden = !root.requestFullscreen;
+  const savedCamera = prefs.camera;
   setControls(prefs.controls);
+  // the camera chosen last time, if there was one (switching controls picks that mode's usual view)
+  if (buttonsOn()) $('camera').value = play3.camera = savedCamera;
   requestAnimationFrame(watch);
 })();

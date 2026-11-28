@@ -137,7 +137,7 @@ function stepStance(s, dt, ready, move = { x: 0, z: 0 }, footZ = SIM.crease.star
 
 // Does the swinging bat touch the ball? If so, say exactly how.
 function batHits(s, b) {
-  if (!s.swing || Math.abs(s.phi) > 1.45) return null;
+  if (!s.swing || s.swing.missed || Math.abs(s.phi) > 1.45) return null;
   const p = s.swing.pose, dir = batDir(p, s.phi), rel = v3.sub([b.x, b.y, b.z], p.hands);
   const along = v3.dot(rel, dir);
   if (along < SIM.bat.from - 0.05 || along > SIM.bat.to + 0.05) return null;
