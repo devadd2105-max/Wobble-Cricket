@@ -11,6 +11,7 @@
   button{font:600 16px system-ui,sans-serif;padding:10px 16px;border:0;border-radius:6px;cursor:pointer;touch-action:manipulation;background:#eee;color:#111}
   button.on{background:#e9c46a}
   button:disabled{opacity:.55;cursor:default}
+  #pad{height:34vh;margin:8px;border:2px dashed #e9c46a;border-radius:12px;touch-action:none;user-select:none}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -19,16 +20,28 @@
 <div class="bar">
   <button id="solo" class="on">1 player</button>
   <button id="duo">2 players</button>
+  <button id="careerBtn">Career</button>
+  <button id="sound">Sound off</button>
   <label>Fielders: <input id="fielders" type="range" min="0" max="9" value="3"> <b id="count">3</b></label>
 </div>
+<div id="career" hidden></div>
+<div class="bar" id="share" hidden>Send this to your friend: <input id="link" readonly size="50" onfocus="this.select()"></div>
 <canvas id="c" width="900" height="500"></canvas>
+<div class="bar" id="shots" hidden>
+  <button id="loft">Along the ground</button>
+  <label>Shot <select id="shot"></select></label>
+  <label>Weather <select id="weather"><option>Clear</option><option>Overcast</option><option>Dew</option></select></label>
+</div>
 <div class="bar" id="runs" hidden>
   <span>Player 1: <button data-p="0" data-n="1">Run 1 (key 1)</button> <button data-p="0" data-n="2">Run 2 (key 2)</button></span>
-  <span>Player 2: <button data-p="1" data-n="1">Run 1 (key 9)</button> <button data-p="1" data-n="2">Run 2 (key 0)</button></span>
+  <span id="p2">Player 2: <button data-p="1" data-n="1">Run 1 (key 9)</button> <button data-p="1" data-n="2">Run 2 (key 0)</button></span>
 </div>
+<div id="pad" hidden>Drag here to swing. Tap to bowl.</div>
 <p>Move the mouse (or drag) to swing. Click or tap to start. Protect your stumps and avoid the fielders.</p>
 <p id="help" hidden>The player on strike holds the mouse. To run, <b>both</b> players must press a run button.</p>
 <script src="game.js"></script>
 <script src="duo.js"></script>
+<script src="career.js"></script>
+<script src="menu.js"></script>
 </body>
 </html>

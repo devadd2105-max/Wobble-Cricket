@@ -2,7 +2,7 @@
 // Two-player mode: two batters, running between the wickets, and a top-down field.
 // Field units are metres. The striker's stumps are at (0,0), the bowler's at (20,0).
 const PITCH = 20, ROPE = 65, CENTRE = { x: 10, y: 0 };
-const RUN_TIME = 1.7, WICKETS = 3, THROW_SPEED = 30, CHASE_SPEED = 6.5;
+const RUN_TIME = 1.45, WICKETS = 3, THROW_SPEED = 30, CHASE_SPEED = 6.5;
 const COLOURS = ['#f8f9fa', '#ffb703'];
 const NEAR_X = 105, FAR_X = 640;     // on-screen crease positions
 const DELIVERIES = [
@@ -12,7 +12,10 @@ const DELIVERIES = [
   { name: 'Bouncer', kind: 'Pacer', kmh: [128, 145], pitch: [450, 520], skid: 1, kick: 1.15 },
   { name: 'Off break', kind: 'Spinner', kmh: [80, 95], pitch: [230, 320], skid: 1.25, kick: 1 },
   { name: 'Leg break', kind: 'Spinner', kmh: [75, 90], pitch: [230, 320], skid: 0.75, kick: 1.2 },
-  { name: 'Flighted', kind: 'Spinner', kmh: [68, 80], pitch: [260, 360], skid: 0.85, kick: 1.1 }
+  { name: 'Flighted', kind: 'Spinner', kmh: [68, 80], pitch: [260, 360], skid: 0.85, kick: 1.1 },
+  { name: 'Outswinger', kind: 'Pacer', kmh: [128, 142], pitch: [240, 320], skid: 1, kick: 1, swing: -220 },
+  { name: 'Inswinging yorker', kind: 'Pacer', kmh: [132, 146], pitch: [140, 175], skid: 1, kick: 1, swing: 220 },
+  { name: 'Slower bouncer', kind: 'Pacer', kmh: [100, 112], pitch: [430, 500], skid: 1, kick: 1.15 }
 ];
 
 let duo = null;
@@ -30,24 +33,31 @@ function fieldSpots(n) {
   return list;
 }
 
-function duoNew() {
-  duo = { phase: 'ready', score: 0, wickets: 0, balls: 0, striker: 0, msg: '', t: 0, field: fieldSpots(fielderCount) };
+function duoNew(cfg = {}) {
+  cfg = { wickets: WICKETS, ...cfg };
+  duo = { cfg, history: [], slogs: 0, wheel: [], bonus: 0, comment: '', zone: 0, shot: null, phase: 'ready', score: 0, wickets: 0, balls: 0, striker: 0, msg: '', t: 0, field: fieldSpots(fielderCount) };
   duoReset();
 }
 
 // Get ready for the next delivery
 function duoReset() {
   duo.map = null; duo.trail = []; duo.progress = 0; duo.running = false; duo.target = 0; duo.done = 0;
-  duo.calls = [0, 0]; duo.delivery = null; ball = null;
+  duo.calls = [0, 0]; duo.delivery = null; ball = null; duo.shot = null;
+  duo.zone = Math.random() * Math.PI * 2 - Math.PI;
   duo.field = fieldSpots(fielderCount);
   syncButtons();
 }
 
 function duoClick() {
-  if (!duo || (duo.phase === 'over' && duo.t <= 0)) return duoNew();
+  if (aimClick()) return;
+  if (!duo) return duoNew();
+  if (duo.phase === 'over' && duo.t <= 0) {
+    if (duo.cfg.rng) duo.cfg.rng = mulberry(duo.cfg.seed);
+    return duoNew(duo.cfg);
+  }
   if (duo.phase !== 'ready') return;
-  const d = DELIVERIES[Math.floor(Math.random() * DELIVERIES.length)];
-  duo.delivery = { ...d, speed: Math.round(rand(...d.kmh)) };
+  const d = chooseDelivery();
+  duo.delivery = d;
   duo.phase = 'runup'; duo.msg = '';
   duo.t = d.kind === 'Pacer' ? 1.8 : 1.3;
   duo.runup = duo.t;
@@ -56,14 +66,14 @@ function duoClick() {
 function release() {
   const d = duo.delivery;
   const pace = 280 + (d.speed - 68) * 3.6;
-  const bounceX = rand(...d.pitch), x = 640, y = 270, t = (x - bounceX) / pace;
+  const bounceX = d.bounceAt, x = 640, y = 270, t = (x - bounceX) / pace;
   ball = { x, y, vx: -pace, vy: (GROUND - R - y - 0.5 * GRAV * t * t) / t, hit: false, bounced: false, cool: 0 };
   duo.phase = 'bowl';
 }
 
 // The ball in the side view, until it is hit, missed or hits the stumps
 function stepDelivery(dt) {
-  ball.vy += GRAV * dt;
+  ball.vy += (GRAV + (ball.bounced ? 0 : duo.delivery.swing * Math.sin(ball.x / 90))) * dt;
   ball.x += ball.vx * dt; ball.y += ball.vy * dt;
   collideBat(dt);
   if (ball.hit) return launch();
@@ -78,13 +88,11 @@ function stepDelivery(dt) {
 
 // Turn the side-view hit into a 3D shot across the field
 function launch() {
-  const speed = Math.min(31, Math.hypot(ball.vx, ball.vy) / 38);
-  const lift = Math.max(-0.2, Math.min(0.9, 0.8 * Math.atan2(-ball.vy, Math.abs(ball.vx))));
-  // meeting the ball early or late changes the direction, plus a little luck
-  let dir = (ball.x - 210) / 90 + rand(-1.2, 1.2);
-  if (ball.vx < 0) dir += Math.PI;
-  const flat = speed * Math.cos(lift);
-  duo.map = { x: 1, y: 0, z: 1, vx: flat * Math.cos(dir), vy: flat * Math.sin(dir), vz: speed * Math.sin(lift),
+  const s = shotFrom(ball);
+  duo.shot = s;
+  if (opts.loft) duo.slogs++;
+  const flat = s.speed * Math.cos(s.lift);
+  duo.map = { x: 1, y: 0, z: 1, vx: flat * Math.cos(s.dir), vy: flat * Math.sin(s.dir), vz: s.speed * Math.sin(s.lift),
     bounced: false, held: null, hold: 0, throwTo: null, react: 0.45 };
   duo.trail = []; duo.phase = 'live'; ball = null;
   syncButtons();
@@ -94,15 +102,15 @@ function call(player, n) {
   if (!duo || mode !== 'duo' || duo.phase !== 'live' || duo.running) return;
   duo.calls[player] = n;
   const [a, b] = duo.calls;
-  if (a && b) {                       // both agreed: if they differ, take the safer number
-    duo.running = true; duo.target = duo.done + Math.min(a, b); duo.calls = [0, 0];
+  if (duo.cfg.solo || (a && b)) {     // both agreed: if they differ, take the safer number
+    duo.running = true; duo.target = duo.done + (duo.cfg.solo ? n : Math.min(a, b)); duo.calls = [0, 0];
   }
   syncButtons();
 }
 
 function stepRunning(dt) {
   if (!duo.running) return;
-  duo.progress += dt / RUN_TIME;
+  duo.progress += dt / (RUN_TIME * bat().run * (1 - 0.05 * stat('Running')));
   if (duo.progress >= 1) {
     duo.progress = 0; duo.done++; duo.striker = 1 - duo.striker; // they have swapped ends
     if (duo.done >= duo.target) { duo.running = false; syncButtons(); }
@@ -131,7 +139,7 @@ function stepField(dt) {
   if (m.z <= 0) {
     m.z = 0; m.bounced = true;
     m.vz = m.vz < -2 ? -m.vz * 0.45 : 0;
-    const f = Math.pow(0.5, dt);       // grass slows the rolling ball
+    const f = Math.pow(opts.weather === 'Dew' ? 0.84 : 0.72, dt);       // grass slows the rolling ball
     m.vx *= f; m.vy *= f;
   }
   duo.trail.push({ x: m.x, y: m.y });
@@ -153,7 +161,7 @@ function stepField(dt) {
   const f = near[0];
   if (dist(f, m) < (m.bounced ? 1.6 : 2.8) && m.z < 2.6) {
     if (!m.bounced) { duo.done = 0; return wicket('Caught!'); }
-    m.held = f; m.hold = 0.5; m.x = f.x; m.y = f.y; m.z = 1;
+    m.held = f; m.hold = 0.7; m.x = f.x; m.y = f.y; m.z = 1;
   }
 }
 
@@ -178,9 +186,23 @@ function wicket(why) {
 function deadBall(why) { duo.score += duo.done; finishBall(why); }
 
 function finishBall(why) {
+  const before = duo.before || 0;
+  duo.before = duo.score;
+  if (duo.map) {
+    const runs = duo.score - before;
+    duo.wheel.push({ x: duo.map.x, y: duo.map.y, runs });
+    const angle = Math.atan2(duo.map.y, duo.map.x - CENTRE.x);
+    if (duo.cfg.zones && runs && Math.abs(Math.atan2(Math.sin(angle - duo.zone), Math.cos(angle - duo.zone))) < 0.5) {
+      duo.bonus += runs * 2; why += '  Zone x3!';
+    }
+  }
+  commentate(why, before);
   duo.balls++;
   if (duo.balls % 6 === 0) { duo.striker = 1 - duo.striker; why += '  (end of over)'; }
-  duo.msg = why; duo.phase = duo.wickets >= WICKETS ? 'over' : 'result'; duo.t = 1.8;
+  const c = duo.cfg;
+  const over = duo.wickets >= c.wickets || (c.overs && duo.balls >= c.overs * 6) || (c.target && duo.score >= c.target);
+  duo.msg = why; duo.phase = over ? 'over' : 'result'; duo.t = 1.8;
+  if (over) duo.verdict = matchResult();
   syncButtons();
 }
 
@@ -211,8 +233,12 @@ function drawMap() {
   dot(cx, cy, 112, 'rgba(0,0,0,.55)'); dot(cx, cy, 105, '#4f9d52');
   g.fillStyle = '#d9b98a'; g.fillRect(cx - 17, cy - 3, 34, 6);
   g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, 105, 0, 7); g.stroke();
+  if (duo.cfg.zones) {
+    g.fillStyle = 'rgba(255,224,102,.45)'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 105, duo.zone - 0.5, duo.zone + 0.5); g.fill();
+  }
+  line(cx - 17, cy, cx - 17 + Math.cos(opts.aim) * 40, cy + Math.sin(opts.aim) * 40, 3, '#00e5ff');
   if (duo.trail.length > 1) {
-    g.strokeStyle = '#ffe066'; g.beginPath(); g.moveTo(...at(duo.trail[0]));
+    g.strokeStyle = duo.shot && duo.shot.label === 'Perfect' ? '#ffd000' : '#fff'; g.beginPath(); g.moveTo(...at(duo.trail[0]));
     for (const p of duo.trail) g.lineTo(...at(p));
     g.stroke();
   }
@@ -223,14 +249,22 @@ function drawMap() {
   }
 }
 
+function aimClick() {
+  const dx = mouse.x - 763, dy = mouse.y - 120;
+  if (Math.hypot(mouse.x - 780, mouse.y - 120) > 112) return false;
+  opts.aim = Math.atan2(dy, dx);
+  return true;
+}
+
 function duoDraw() {
-  g.fillStyle = '#8ecae6'; g.fillRect(0, 0, W, GROUND);
-  g.fillStyle = '#4f9d52'; g.fillRect(0, GROUND, W, H - GROUND);
+  const ground = GROUNDS[save.ground];
+  g.fillStyle = ground.sky; g.fillRect(0, 0, W, GROUND);
+  g.fillStyle = ground.grass; g.fillRect(0, GROUND, W, H - GROUND);
   g.fillStyle = '#d9b98a'; g.fillRect(60, GROUND, 640, 12);
   stumps(STUMP.x); stumps(665);
   line(150, GROUND, 150, GROUND + 12, 3, '#fff'); line(FAR_X - 10, GROUND, FAR_X - 10, GROUND + 12, 3, '#fff');
   if (!duo) { text('2 players: click to start', W / 2, 220, 36, '#14213d'); return; }
-  const on = duo.striker, off = 1 - on, name = i => `P${i + 1}`;
+  const on = duo.striker, off = 1 - on, name = i => duo.cfg.solo ? (i === on ? 'You' : 'Partner') : `P${i + 1}`;
   if (duo.running || (duo.phase !== 'ready' && duo.phase !== 'runup' && duo.phase !== 'bowl' && (duo.done || duo.progress))) {
     const p = duo.progress, swing = Math.sin(p * 18) || 0.6;
     runner(NEAR_X + 30 + (FAR_X - NEAR_X - 60) * p, COLOURS[on], name(on), swing);
@@ -255,14 +289,23 @@ function duoDraw() {
   if (ball) dot(ball.x, ball.y, R, '#d00000');
   drawMap();
   g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(12, 12, 430, 36);
-  text(`Runs ${duo.score}   Wickets ${duo.wickets}/${WICKETS}   Overs ${Math.floor(duo.balls / 6)}.${duo.balls % 6}`, 227, 37, 18);
-  if (duo.phase === 'ready') text(`Player ${on + 1} on strike: click when ready`, 340, 150, 28, '#14213d');
+  const c = duo.cfg, goal = c.target ? `/${c.target}` : '';
+  text(`Runs ${duo.score}${goal}   Wickets ${duo.wickets}/${c.wickets}   Overs ${Math.floor(duo.balls / 6)}.${duo.balls % 6}${c.overs ? '/' + c.overs : ''}`, 227, 37, 18);
+  if (duo.bonus) text(`Bonus ${duo.bonus}`, 500, 37, 18, '#fff');
+  if (duo.shot) text(`Timing: ${duo.shot.label} ${Math.round(duo.shot.quality * 100)}%`, 340, 110, 18, duo.shot.label === 'Perfect' ? '#7a4b00' : '#14213d');
+  if (duo.comment && duo.phase !== 'live') text(duo.comment, 340, 190, 20, '#fff');
+  text('Tap map to aim', 780, 268, 13, '#14213d');
+  if (duo.phase === 'ready') text(duo.cfg.solo ? `${duo.cfg.name}: click when ready` : `Player ${on + 1} on strike: click when ready`, 340, 150, 28, '#14213d');
   if (duo.phase === 'live') {
     const waiting = duo.calls[0] ? 'P1 says run. Player 2?' : duo.calls[1] ? 'P2 says run. Player 1?' : '';
     text(duo.running ? `Running! ${duo.done} done` : waiting || `Run? ${duo.done} done`, 340, 150, 28, '#14213d');
   }
   if (duo.msg && (duo.phase === 'result' || duo.phase === 'over')) text(duo.msg, 340, 150, 36, '#14213d');
-  if (duo.phase === 'over') text(`All out for ${duo.score}. Click to play again`, 340, 200, 24, '#14213d');
+  if (duo.phase === 'over') {
+    g.fillStyle = 'rgba(10,20,40,.92)'; g.fillRect(180, 160, 540, 310);
+    text(`${duo.verdict}. Click to play again`.replace('!.', '!'), 450, 192, 22, '#fff');
+    drawWagon();
+  }
 }
 
 const runButtons = () => Array.from(document.querySelectorAll('button[data-p]'));
@@ -274,12 +317,13 @@ function syncButtons() {
 }
 
 const el = id => document.getElementById(id);
-function setMode(next) {
+function setMode(next, quiet) {
   mode = next; duo = null; ball = null; state = 'title'; msg = ''; score = 0;
   el('solo').className = next === 'solo' ? 'on' : '';
   el('duo').className = next === 'duo' ? 'on' : '';
   el('runs').hidden = el('help').hidden = next !== 'duo';
   placeFielders(); syncButtons();
+  el('share').hidden = true;
 }
 el('solo').addEventListener('click', () => setMode('solo'));
 el('duo').addEventListener('click', () => setMode('duo'));

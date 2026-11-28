@@ -1,0 +1,135 @@
+'use strict';
+// Menus for career modes, shop, challenge links and the one-thumb pad.
+(function () {
+  const $ = id => document.getElementById(id);
+  const make = (tag, text, parent, click) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (click) node.addEventListener('click', click);
+    parent.appendChild(node);
+    return node;
+  };
+
+  function play(cfg) {
+    setMode('duo', true);
+    duoNew({ solo: true, wickets: 3, ...cfg });
+    $('career').hidden = true;
+    layout(true);
+  }
+
+  function challenge(overs, seed = Math.floor(Math.random() * 1e9), target = 0, fields = fielderCount) {
+    $('fielders').value = fields; fielderCount = fields; $('count').textContent = fields;
+    play({ challenge: true, seed, overs, rng: mulberry(seed), target: target || undefined, name: target ? 'Chase' : 'Set a score' });
+  }
+
+  function shop() {
+    const box = $('career');
+    box.textContent = '';
+    box.hidden = false;
+    const row = title => { const d = make('div', '', box); d.className = 'bar'; make('b', title, d); return d; };
+
+    let r = row('Play');
+    SCENARIOS.forEach(s => make('button', s.name, r, () => play(s)));
+    make('button', 'Net survival', r, () => play({ name: 'Net survival', wickets: 1, ramp: true, zones: true }));
+    make('button', 'Challenge a friend: 2 overs', r, () => challenge(2));
+    make('button', 'Challenge a friend: 5 overs', r, () => challenge(5));
+
+    r = row('League');
+    if (!league || league.over) {
+      if (league) make('span', league.over, r);
+      const picked = [];
+      make('span', 'Draft 3 batters:', r);
+      SQUAD.forEach(p => {
+        const b = make('button', p.name, r, () => {
+          if (picked.includes(p)) return;
+          picked.push(p); b.className = 'on';
+          if (picked.length === 3) { league = { squad: picked, match: 0, wins: 0 }; shop(); }
+        });
+      });
+    } else {
+      const stage = ['Group 1', 'Group 2', 'Group 3', 'Semi-final', 'Final'][league.match];
+      const team = TEAMS[league.match], target = 18 + league.match * 4;
+      make('button', `${stage} v ${team}: score ${target} in 2 overs`, r,
+        () => play({ name: `${stage} v ${team}`, league: true, squad: league.squad, target, overs: 2 }));
+    }
+
+    r = row(`Coins: ${save.coins}`);
+    STATS.forEach((name, i) => {
+      const level = save.stats[i], cost = 40 * (level + 1);
+      const b = make('button', level >= 5 ? `${name} max` : `${name} ${level}/5 (${cost})`, r, () => {
+        save.coins -= cost; save.stats[i]++; store(); shop();
+      });
+      b.disabled = level >= 5 || save.coins < cost;
+    });
+
+    const items = (title, list, owned, key) => {
+      const d = row(title);
+      list.forEach((item, i) => {
+        const have = save[owned].includes(i);
+        const b = make('button', have ? item.name : `${item.name} (${item.cost})`, d, () => {
+          if (!have) { save.coins -= item.cost; save[owned].push(i); }
+          save[key] = i; store(); shop();
+        });
+        b.className = save[key] === i ? 'on' : '';
+        b.disabled = !have && save.coins < item.cost;
+      });
+    };
+    items('Bats', BATS, 'bats', 'bat');
+    items('Grounds', GROUNDS, 'grounds', 'ground');
+  }
+
+  window.shareChallenge = function () {
+    const c = duo.cfg, mine = duo.score;
+    if (c.target) return;              // the chaser has nothing to send on
+    const url = `${location.origin}${location.pathname}?seed=${c.seed}&overs=${c.overs}&target=${mine + 1}&f=${fielderCount}`;
+    $('share').hidden = false;
+    $('link').value = url;
+  };
+
+  const portrait = () => window.matchMedia && matchMedia('(orientation:portrait) and (pointer:coarse)').matches;
+  function layout(inMatch) {
+    $('shots').hidden = !inMatch;
+    $('pad').hidden = !portrait();
+    const solo = duo && duo.cfg.solo;
+    $('p2').hidden = !!solo;
+    $('runs').hidden = !inMatch;
+    $('help').hidden = !inMatch || !!solo;
+    if (solo && inMatch) { $('duo').className = ''; $('careerBtn').className = 'on'; } else $('careerBtn').className = '';
+  }
+  window.menuLayout = layout;
+
+  $('solo').addEventListener('click', () => { $('career').hidden = true; layout(false); });
+  $('duo').addEventListener('click', () => { $('career').hidden = true; layout(true); $('p2').hidden = false; });
+  $('careerBtn').addEventListener('click', () => { setMode('solo'); layout(false); shop(); });
+
+  $('loft').addEventListener('click', () => { opts.loft = !opts.loft; $('loft').textContent = opts.loft ? 'Lofted' : 'Along the ground'; });
+  SHOTS.forEach((s, i) => make('option', s.name, $('shot')).value = i);
+  $('shot').addEventListener('change', e => { opts.shot = +e.target.value; });
+  $('weather').addEventListener('change', e => { opts.weather = e.target.value; });
+  $('sound').addEventListener('click', () => {
+    opts.sound = !opts.sound;
+    $('sound').textContent = opts.sound ? 'Sound on' : 'Sound off';
+    if (opts.sound) crowd(0.04); else if (crowdGain) crowdGain.gain.value = 0;
+  });
+  addEventListener('keydown', e => { if (e.key === 'l') $('loft').click(); });
+
+  // One thumb: drag on the pad to move the bat
+  const pad = $('pad');
+  const move = e => {
+    const r = pad.getBoundingClientRect();
+    mouse.x = 40 + (e.clientX - r.left) / r.width * 340;
+    mouse.y = 220 + (e.clientY - r.top) / r.height * 240;
+  };
+  pad.addEventListener('pointerdown', e => {
+    move(e);
+    if (mode === 'duo') duoClick(); else if (state === 'title' || (state === 'over' && wait <= 0)) start();
+  });
+  pad.addEventListener('pointermove', move);
+  layout(false);
+
+  // Opened from a friend's challenge link
+  const q = new URLSearchParams(location.search);
+  const num = (key, lo, hi) => { const n = Number(q.get(key)); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
+  const seed = num('seed', 0, 1e9), overs = num('overs', 1, 5), target = num('target', 1, 999), f = num('f', 0, 9);
+  if (seed !== null && overs && target && f !== null) challenge(overs, seed, target, f);
+})();

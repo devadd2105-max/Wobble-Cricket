@@ -104,7 +104,7 @@ function collideBat(dt) {
     ball.vx -= 1.65 * rel * nx; ball.vy -= 1.65 * rel * ny;
     const sp = Math.hypot(ball.vx, ball.vy);
     if (sp > 1400) { ball.vx *= 1400 / sp; ball.vy *= 1400 / sp; }
-    ball.hit = true; ball.bounced = false; ball.cool = 0.06;
+    ball.hit = true; ball.bounced = false; ball.cool = 0.06; ball.t = t;
   }
   ball.x = px + nx * (R + BAT.width); ball.y = py + ny * (R + BAT.width);
 }

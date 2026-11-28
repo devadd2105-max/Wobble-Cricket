@@ -17,6 +17,16 @@ Use the slider to set 0 to 9 fielders.
 - Bowled, caught and run out. Odd runs and the end of an over change the strike.
 - The innings ends after 3 wickets. LBW, wides and no balls are not included.
 
+## Shot control (2 players and Career)
+- Tap the corner map to aim anywhere through 360 degrees.
+- Toggle lofted shots (L), and try the scoop, reverse sweep or helicopter (harder to time).
+- Timing is shown after each hit. Choose clear, overcast (swing) or dew (faster outfield).
+
+## Career
+Scenarios, net survival with bonus zones, challenge links, a league with a drafted squad,
+coins to upgrade skills, bats and grounds, commentary, optional crowd sound and a wagon wheel.
+Progress is saved in your browser.
+
 ## How it works
 - **Batter:** a ragdoll using Verlet integration, with distance constraints for bones.
 - **Bat:** a damped spring follows the mouse angle, so it has weight.

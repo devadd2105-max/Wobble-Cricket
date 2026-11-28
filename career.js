@@ -1,0 +1,163 @@
+'use strict';
+// Upgrades: shot control, conditions, bowling plans, game modes, progression and sound.
+
+const STATS = ['Power', 'Timing', 'Running', 'Composure'];
+const BATS = [
+  { name: 'Club bat', cost: 0, power: 1, window: 1, run: 1 },
+  { name: 'Heavy willow', cost: 150, power: 1.15, window: 0.75, run: 1.05 },
+  { name: 'Light blade', cost: 150, power: 0.9, window: 1.3, run: 0.9 }
+];
+const GROUNDS = [
+  { name: 'Maidan', cost: 0, sky: '#8ecae6', grass: '#9a8c5a' },
+  { name: 'Rooftop nets', cost: 100, sky: '#f4a261', grass: '#6c757d' },
+  { name: 'Floodlit stadium', cost: 250, sky: '#34507a', grass: '#2d6a4f' }
+];
+const SHOTS = [
+  { name: 'Drive', window: 1, power: 1 },
+  { name: 'Scoop', window: 0.6, power: 1.1, angle: Math.PI, loft: 0.75 },
+  { name: 'Reverse sweep', window: 0.6, power: 1.12, angle: -2.2, loft: 0.3 },
+  { name: 'Helicopter', window: 0.5, power: 1.25, angle: 0.55, loft: 0.65 }
+];
+const SCENARIOS = [
+  { name: '36 off 12 against yorkers', target: 36, overs: 2, wickets: 3, only: ['Yorker', 'Inswinging yorker', 'Good length'] },
+  { name: 'Survive 5 overs on a day 5 pitch', survive: true, overs: 5, wickets: 2, wear: 1 },
+  { name: '12 off the last over', target: 12, overs: 1, wickets: 1 }
+];
+// Invented league players and teams
+const SQUAD = [
+  { name: 'Arun (hitter)', Power: 3 }, { name: 'Mei (timer)', Timing: 3 }, { name: 'Sam (sprinter)', Running: 3 },
+  { name: 'Farah (calm)', Composure: 3 }, { name: 'Jo (all-round)', Power: 1, Timing: 1, Running: 1 }, { name: 'Ravi (finisher)', Power: 2, Composure: 2 }
+];
+const TEAMS = ['Harbour Hawks', 'Hill Tigers', 'River Kites', 'Metro Comets', 'Island Storm'];
+
+const save = { coins: 0, stats: [0, 0, 0, 0], bats: [0], bat: 0, grounds: [0], ground: 0 };
+try { Object.assign(save, JSON.parse(localStorage.getItem('wobbleCareer')) || {}); } catch (e) {}
+const store = () => { try { localStorage.setItem('wobbleCareer', JSON.stringify(save)); } catch (e) {} };
+
+const opts = { aim: 0, loft: false, shot: 0, weather: 'Clear', sound: false };
+let league = null;
+
+function mulberry(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// A stat level for whoever is batting now
+function stat(name) {
+  if (!duo || !duo.cfg.solo) return 0;
+  const own = save.stats[STATS.indexOf(name)] || 0;
+  const mate = duo.cfg.squad ? duo.cfg.squad[Math.min(duo.wickets, duo.cfg.squad.length - 1)][name] || 0 : 0;
+  return own + mate;
+}
+const bat = () => (duo && duo.cfg.solo ? BATS[save.bat] : BATS[0]);
+
+// The bowler plans: set-up balls, and slower bouncers if you keep slogging
+function chooseDelivery() {
+  const c = duo.cfg, rng = c.rng || Math.random;
+  let list = DELIVERIES;
+  if (c.only) list = list.filter(d => c.only.includes(d.name));
+  const find = n => list.find(d => d.name === n);
+  let pick = list[Math.floor(rng() * list.length)];
+  if (!c.rng) {                          // challenge matches keep a fixed sequence
+    const h = duo.history;
+    if (duo.slogs >= 2 && find('Slower bouncer')) { pick = find('Slower bouncer'); duo.slogs = 0; }
+    else if (h.slice(-2).join() === 'Outswinger,Outswinger' && find('Inswinging yorker')) pick = find('Inswinging yorker');
+    else if (h[h.length - 1] === 'Outswinger' && rng() < 0.6) pick = find('Outswinger') || pick;
+  }
+  duo.history.push(pick.name);
+  const ramp = c.ramp ? 1 + Math.min(duo.balls * 0.012, 0.35) : 1;
+  const between = ([a, b]) => a + rng() * (b - a);
+  const wear = Math.min(1, (c.wear || 0) + duo.balls / 90);
+  return { ...pick, speed: Math.round(between(pick.kmh) * ramp), bounceAt: between(pick.pitch),
+    kick: pick.kick * (1 + (rng() - 0.5) * wear * 0.6),
+    skid: pick.skid * (pick.kind === 'Spinner' ? 1 + (rng() - 0.5) * wear : 1),
+    swing: (pick.swing || 0) + (opts.weather === 'Overcast' && pick.kind === 'Pacer' ? (rng() - 0.5) * 500 : 0) };
+}
+
+// Turn bat contact into a shot: timing quality, aim, loft and shot type
+function shotFrom(hit) {
+  const shot = SHOTS[opts.shot];
+  const window = 75 * bat().window * shot.window * (1 + 0.12 * stat('Timing'));
+  const early = (hit.x - 215) / window;
+  const off = Math.abs(early) * 0.7 + Math.abs((hit.t ?? 0.7) - 0.7) * 0.8;
+  const quality = Math.max(0, Math.min(1, 1.15 - off));
+  const swingSpeed = Math.min(1, Math.hypot(hit.vx, hit.vy) / 1100);
+  const wobble = (1 - quality) * 0.7 / (1 + 0.2 * stat('Composure'));
+  const power = bat().power * (1 + 0.05 * stat('Power'));
+  let dir = (shot.angle ?? opts.aim) + early * 0.4 + (Math.random() - 0.5) * wobble;
+  let speed = (11 + 17 * swingSpeed) * (0.65 + 0.35 * quality) * power * shot.power;
+  let lift = shot.loft ?? (opts.loft ? 0.62 : -0.15);
+  let label = quality > 0.8 ? 'Perfect' : quality > 0.4 ? 'Good' : 'Mistimed';
+  if (quality > 0.8) speed = Math.max(speed, 28 * power);
+  if (quality < 0.15) {                  // a thin edge to the keeper or slips
+    label = 'Edge'; dir = Math.PI + (Math.random() - 0.5) * 0.9; speed = 14; lift = 0.2;
+  }
+  return { dir, speed: Math.min(speed, 34), lift, quality, label };
+}
+
+const LINES = {
+  six: ['Gone into the crowd!', 'That is enormous!', 'Clean as you like!'],
+  four: ['Races away to the rope!', 'Threaded the gap!', 'No chance for the fielder!'],
+  out: ['Big blow!', 'The bowler is delighted.', 'A long walk back.'],
+  run: ['Good running.', 'Keeps the board moving.']
+};
+let audio = null, crowdGain = null;
+function crowd(level) {
+  if (!opts.sound || !window.AudioContext) return;
+  if (!audio) {
+    audio = new AudioContext();
+    const buf = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate), data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = audio.createBufferSource(), filter = audio.createBiquadFilter();
+    src.buffer = buf; src.loop = true; filter.type = 'bandpass'; filter.frequency.value = 700;
+    crowdGain = audio.createGain(); crowdGain.gain.value = 0;
+    src.connect(filter).connect(crowdGain).connect(audio.destination); src.start();
+  }
+  crowdGain.gain.setTargetAtTime(level, audio.currentTime, 0.3);
+}
+
+// Called after every ball
+function commentate(why, before) {
+  const kind = why.startsWith('SIX') ? 'six' : why.startsWith('FOUR') ? 'four' : /Bowled|Caught|Run out/.test(why) ? 'out' : / run/.test(why) ? 'run' : null;
+  const pool = kind ? LINES[kind] : ['Dot ball.', 'Tight bowling.'];
+  duo.comment = pool[Math.floor(Math.random() * pool.length)];
+  const milestone = [50, 100].find(m => before < m && duo.score >= m);
+  if (milestone) duo.comment = `That's the ${milestone}!`;
+  const near = [45, 95].some(m => duo.score >= m && duo.score < m + 5);
+  crowd(milestone || kind === 'six' ? 0.5 : kind === 'four' || kind === 'out' ? 0.3 : near ? 0.15 : 0.04);
+}
+
+function matchResult() {
+  const c = duo.cfg;
+  if (c.solo) { save.coins += duo.score + duo.bonus; store(); }
+  if (c.survive) return duo.wickets < c.wickets ? 'You survived!' : 'Bowled out';
+  if (c.target) {
+    const won = duo.score >= c.target;
+    if (c.league) leagueResult(won);
+    return won ? 'Target reached: you win!' : `Short by ${c.target - duo.score}`;
+  }
+  if (c.challenge) shareChallenge();
+  return `Innings over: ${duo.score + duo.bonus} points`;
+}
+
+function leagueResult(won) {
+  if (!league) return;
+  const knockout = league.match >= 3;
+  if (won) league.wins++;
+  league.match++;
+  if (knockout && !won) league.over = 'Knocked out.';
+  else if (league.match === 3 && league.wins < 2) league.over = 'Missed the knockouts.';
+  else if (league.match === 5) league.over = 'Champions!';
+}
+
+function drawWagon() {
+  const cx = 450, cy = 320, k = 105 / ROPE;
+  dot(cx, cy, 108, '#4f9d52');
+  for (const w of duo.wheel) line(cx - 10 * k, cy, cx + (w.x - CENTRE.x) * k, cy + w.y * k, 2, w.runs >= 6 ? '#e63946' : w.runs === 4 ? '#ffe066' : '#fff');
+  text('Wagon wheel: red 6, yellow 4, white other', cx, 450, 15, '#fff');
+}
