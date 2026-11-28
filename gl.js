@@ -149,6 +149,9 @@ const GL = (() => {
       }
       vec3 fill = mix(groundColour, skyColour, n.y * 0.5 + 0.5);
       c *= fill + sunColour * lit * s;
+      float rim = pow(1.0 - clamp(dot(n, -normalize(vP)), 0.0, 1.0), 4.0);
+      c += skyColour * rim * 0.16 * (1.0 - abs(n.y));
+      c += sunColour * pow(max(dot(reflect(-sun, n), -normalize(vP)), 0.0), 28.0) * 0.12 * s;
     }
     float far = clamp((length(vP) - mist) / 14000.0, 0.0, 0.55);
     c = mix(c, haze, far);
@@ -209,7 +212,7 @@ const GL = (() => {
       target = b; shrink = null; make(); target = before; shrink = was;
       m = { ...mesh(), count: b.n / STRIDE };
       upload(m, b, gl.STATIC_DRAW);
-      if (models.size > 600) { for (const old of models.values()) { gl.deleteBuffer(old.buf); gl.deleteVertexArray(old.vao); } models.clear(); }
+      if (models.size > 500) { for (const old of models.values()) { gl.deleteBuffer(old.buf); gl.deleteVertexArray(old.vao); } models.clear(); }
       models.set(key, m);
     }
     placed.push({ m, at, turn: [Math.cos(angle) * 1, Math.sin(angle), size] });

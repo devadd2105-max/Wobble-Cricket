@@ -27,6 +27,7 @@ three cameras and a "View ground" fly-around. Slow devices drop to a smaller pic
 ## How it works
 - `gl.js`: a small WebGL 2 renderer with lighting and a sun shadow map.
 - `players.js`: the kits and the player model, built from simple solid shapes.
+- `anim.js`: animations and effects (bursts, banners, camera smoothing, sky and floodlight glow). Physics runs in fixed 1/120 s ticks.
 - **Batter and bat:** a Verlet ragdoll and a damped-spring bat.
 - **Physics:** fixed 1/60 s steps with substeps, so every screen refresh rate plays the same.
 

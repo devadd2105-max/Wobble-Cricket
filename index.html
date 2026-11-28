@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wobble Cricket</title>
 <style>
-  body{margin:0;background:#14213d;color:#fff;font-family:system-ui,sans-serif;text-align:center}
-  canvas{width:min(100vw - 200px,(100vh - 80px)*1.8);min-width:320px;max-width:99vw;touch-action:none;border-radius:8px;cursor:crosshair}
+  body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#24406e,#0b1326 70%) fixed;color:#fff;font-family:system-ui,sans-serif;text-align:center}
+  canvas{box-shadow:0 10px 40px rgba(0,0,0,.55);width:min(100vw - 276px,(100vh - 80px)*1.8);min-width:320px;max-width:99vw;touch-action:none;border-radius:8px;cursor:crosshair}
   .bar{display:flex;gap:16px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px}
   button{font:600 16px system-ui,sans-serif;padding:10px 16px;border:0;border-radius:6px;cursor:pointer;touch-action:manipulation;background:#eee;color:#111}
   button.on{background:#e9c46a}
@@ -79,6 +79,7 @@
 <script src="features.js"></script>
 <script src="gl.js"></script>
 <script src="players.js"></script>
+<script src="anim.js"></script>
 <script src="render3d.js"></script>
 <script src="menu.js"></script>
 </body>

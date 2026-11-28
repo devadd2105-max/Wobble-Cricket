@@ -62,7 +62,7 @@ function torso(waist, neck, across, F, k, outfit, detail) {
     const d = t - (0.4 + 0.27 * side);
     return Math.abs(d) < 0.085 || Math.abs(d + 0.19) < 0.035 ? outfit.slash : outfit.shirt;
   } : outfit.shirt;
-  GL.loft(waist, neck, across, rings, colour, detail ? 36 : 10, detail ? 30 : 1, F);
+  GL.loft(waist, neck, across, rings, colour, detail ? 26 : 10, detail ? 22 : 1, F);
   if (!detail) return;
   const up = (t, r, f) => [0, 1, 2].map(i => waist[i] + (neck[i] - waist[i]) * t + across[i] * r * k + F[i] * f * k);
   for (const s of [-1, 1]) GL.limb(up(1.02, 6 * s, 2), up(0.93, 0.8 * s, 8.4), 2.6 * k, outfit.trim);   // collar
@@ -91,35 +91,56 @@ function glove(at, k, detail) {
 
 // A standing or running player at (x, z), facing the given angle (0 = towards the bowler's end).
 // Each kit and pose is built once and then reused, so a full field stays quick to draw.
+// A pose: swing (legs and arms while running), lean, crouch, arm (bowling or throwing angle), cheer
+const step = (v, size) => Math.round((v || 0) / size) * size;
+const poseOf = o => ({ swing: step(o.swing, 0.125), lean: step(o.lean, 0.12), crouch: step(o.crouch, 0.5), arm: o.arm == null ? null : step(o.arm, 0.35), cheer: !!o.cheer });
+// where the right hand is in a bowling or throwing action: angle 0 hangs down, PI is straight up
+const armReach = a => ({ r: 19, up: 106 - Math.cos(a) * 40, f: -Math.sin(a) * 40 });
+function handAt(x, z, face, arm, size) {
+  const h = armReach(arm), F = [Math.cos(face), Math.sin(face)];
+  return [x + (-F[1] * h.r + F[0] * h.f) * size, h.up * size, z + (F[0] * h.r + F[1] * h.f) * size];
+}
 function character(x, z, outfit, o = {}) {
   const { scale = 1, face = Math.PI, pads = false, gloves = false, skin = SKINS[0], y = 0 } = o;
-  const swing = Math.round((o.swing || 0) * 8) / 8;
+  const pose = poseOf(o);
   const detail = Math.hypot(cam.eye[0] - x, cam.eye[2] - z) < 2600;
-  const key = [outfit.name, swing, pads, gloves, skin, detail].join();
-  GL.model(key, () => standing(outfit, swing, pads, gloves, skin, detail), [x, y, z], face, scale);
+  const key = [outfit.name, ...Object.values(pose), pads, gloves, skin, detail].join();
+  GL.model(key, () => standing(outfit, pose, pads, gloves, skin, detail), [x, y, z], face, scale);
 }
 
 // The model itself, at the origin and facing +x
-function standing(outfit, swing, pads, gloves, skin, detail) {
-  const F = [1, 0, 0], R = [0, 0, 1], k = 1, at = (r, up, f) => [f, up, r];
+function standing(outfit, pose, pads, gloves, skin, detail) {
+  const { swing, lean, crouch, arm, cheer } = pose;
+  const F = [1, 0, 0], R = [0, 0, 1], k = 1, down = 24 * crouch;
+  const sl = Math.sin(lean), cl = Math.cos(lean);
+  // r = to the right, up, f = forwards; leaning tips everything forwards from the feet
+  const at = (r, up, f) => [f + up * sl, up * cl, r];
   for (const s of [-1, 1]) {
-    const stride = 17 * swing * s;
-    const hip = at(7 * s, 66, 0), foot = at(10 * s, 5 + Math.max(0, swing * s) * 6, stride), knee = at(9 * s, 36, stride * 0.5 + 3);
+    const stride = 22 * swing * s, kick = Math.max(0, swing * s) * 16;
+    const hip = at(7 * s, 66 - down, -down * 0.4), foot = [stride, 5 + kick * 0.8, 10 * s * (1 + crouch * 0.5)];
+    const mid = at(9 * s, 36 - down * 0.55, stride * 0.5 + 3 + down * 0.6 + kick * 0.5);
+    const knee = [mid[0] * (1 - 0.4 * Math.abs(sl)) + stride * 0.2, mid[1], mid[2]];
     tube(hip, knee, 8, 6, outfit.trousers);
     tube(knee, foot, 6, 4.6, outfit.trousers);
     if (pads) pad(knee, foot, F, R, k, outfit.pads, detail);
     shoe(foot, F, k, detail);
-    const shoulder = at(17 * s, 106, 0), elbow = at(21 * s, 88, -stride * 0.45), hand = at(21 * s, 70 + Math.abs(swing) * 8, -stride * 0.9 + 3);
+    const shoulder = at(17 * s, 106 - down, 0);
+    let elbow = at(21 * s, 88 - down, -stride * 0.5), hand = at(21 * s, 70 - down + Math.abs(swing) * 12, -stride + 3);
+    if (crouch) { elbow = at(17 * s, 84 - down, 12); hand = at(7 * s, 68 - down, 24); }
+    if (cheer) { elbow = at(27 * s, 124, 2); hand = at(25 * s, 150, 5); }
+    if (arm != null && s === 1) { const h = armReach(arm); hand = at(h.r, h.up - down, h.f); elbow = at(19, (106 + h.up) / 2 - down, h.f / 2); }
+    if (arm != null && s === -1) { elbow = at(-22, 106 - down, 14); hand = at(-16, 112 - down + Math.cos(arm) * 14, 32); }
     tube(shoulder, elbow, 6.2, 4.6, outfit.shirt);                    // sleeve
     tube(elbow, hand, 4.4, 3.2, skin);
+    const between = t => [0, 1, 2].map(i => elbow[i] + (hand[i] - elbow[i]) * t);
     if (detail) {
-      GL.limb(at(21 * s, 90, -stride * 0.4), elbow, 10, outfit.trim, false);   // cuff
-      GL.limb(hand, at(21 * s, 76, -stride * 0.8 + 2), 7.4, outfit.band);       // wristband
+      GL.limb(between(-0.08), between(0.06), 10, outfit.trim, false);          // cuff
+      GL.limb(between(0.7), between(0.95), 7.4, outfit.band);                  // wristband
     }
-    if (gloves) glove(at(21 * s, 66 + Math.abs(swing) * 8, -stride * 0.9 + 3), k, detail);
+    if (gloves) glove(hand, k, detail);
     else GL.sphere(hand, 4, skin, [1, 1.2, 1], GL.COARSE);
   }
-  torso(at(0, 64, 0), at(0, 112, 0), R, F, k, outfit, detail);
-  tube(at(0, 110, 0), at(0, 119, 0), 4.5, 4.5, skin, 8);
-  head3(at(0, 128, 0), F, R, skin, k, detail);
+  torso(at(0, 64 - down, -down * 0.4), at(0, 112 - down, 0), R, [cl, -sl, 0], k, outfit, detail);
+  tube(at(0, 110 - down, 0), at(0, 119 - down, 0), 4.5, 4.5, skin, 8);
+  head3(at(0, 128 - down, 0), F, R, skin, k, detail);
 }

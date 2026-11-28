@@ -137,8 +137,8 @@ function stepBall(dt) {
 }
 
 function update(dt) {
-  const h = dt / STEPS;
-  for (let i = 0; i < STEPS; i++) {
+  const n = Math.max(1, Math.round(dt * 60 * STEPS)), h = dt / n;
+  for (let i = 0; i < n; i++) {
     stepBody(h); stepBat(h);
     if (state === 'play' && ball) stepBall(h);
   }
@@ -174,8 +174,8 @@ cv.addEventListener('pointerdown', e => {
 slider.addEventListener('input', setFielders);
 setFielders();
 
-// Physics always advances in 1/60 s steps, so every screen refresh rate plays the same
-const TICK = 1 / 60;
+// Physics always advances in 1/120 s steps, so high refresh screens are smooth and every device plays the same
+const TICK = 1 / 120;
 let last = 0, owed = 0;
 function tickReset() { owed = 0; }
 function tick(dt) {

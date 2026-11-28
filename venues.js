@@ -28,6 +28,6 @@ const near3 = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 // A slow circle above the ground, to look at the whole model
 function aerialCamera() {
-  spin3 += 0.003;
+  spin3 = performance.now() * 0.00018;           // the same speed on any screen
   look([CENTRE.x * M + Math.cos(spin3) * 6800, 4600, Math.sin(spin3) * 6800], [CENTRE.x * M, -200, 0]);
 }

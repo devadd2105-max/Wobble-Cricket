@@ -250,8 +250,8 @@ function finishBall(why) {
 function duoUpdate(dt) {
   if (!duo) return;
   if (duo.phase !== 'bowl') swingZ *= Math.pow(0.02, dt);
-  const h = dt / STEPS;
-  for (let i = 0; i < STEPS; i++) {
+  const n = Math.max(1, Math.round(dt * 60 * STEPS)), h = dt / n;
+  for (let i = 0; i < n; i++) {
     stepBody(h); stepBat(h);
     if (duo.phase === 'bowl') stepDelivery(h);
     else if (duo.phase === 'live') stepField(h);
