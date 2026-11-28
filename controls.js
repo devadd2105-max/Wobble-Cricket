@@ -221,11 +221,26 @@ function padHud(c) {
     sync();
   };
   $('controls').addEventListener('change', e => { setControls(e.target.value); e.target.blur(); });
-  $('fullBtn').addEventListener('click', () => {
-    const stage = $('stage');
+  // the whole page goes full screen, so the picture can size itself and the pause menu still shows
+  const root = document.documentElement;
+  const fullScreen = () => {
     if (document.fullscreenElement) return document.exitFullscreen();
-    if (stage.requestFullscreen) stage.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
+    if (root.requestFullscreen) root.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
+  };
+  $('fullBtn').addEventListener('click', fullScreen);
+  $('cornerFull').addEventListener('click', fullScreen);
+
+  // big screen: on during a match. "Menu" brings the page's buttons back until a mode or Big screen is picked
+  let wantBig = true;
+  const setBig = on => { wantBig = on; $('bigBtn').classList.toggle('on', on); sync(); if (!on) scrollTo(0, 0); };
+  $('menuBtn').addEventListener('click', () => {
+    if (!wantBig) return setBig(true);
+    if (duo && (duo.phase === 'runup' || duo.phase === 'bowl' || duo.phase === 'live')) $('pauseBtn').click();    // not mid-ball
+    setBig(false);
   });
+  $('bigBtn').addEventListener('click', () => setBig(!wantBig));
+  $('cornerPause').addEventListener('click', () => $('pauseBtn').click());
+  for (const id of ['quick', 'duo', 'tutorial', 'practice']) $(id).addEventListener('click', () => setBig(true));
 
   // show the right buttons for what is happening
   const shotButtons = all('#pads .shot'), runKeys = all('#pads .run'), intentButtons = all('#intents button');
@@ -234,6 +249,10 @@ function padHud(c) {
   function sync() {
     const inMatch = mode === 'duo' && !!duo;
     const solo = inMatch && !!duo.cfg.solo;
+    const playing = buttonsOn() && inMatch && !duo.cfg.fielding && $('career').hidden;
+    put($('corner'), 'hidden', !playing);
+    document.body.classList.toggle('big', playing && wantBig);
+    put($('menuBtn'), 'textContent', wantBig ? '\u2630 Menu' : '\u2922 Big');
     document.body.classList.toggle('pads-solo', buttonsOn() && solo && !duo.cfg.fielding);
     const show = buttonsOn() && inMatch && !duo.cfg.fielding && !aerial && !replay && !paused && duo.phase !== 'over';
     put($('pads'), 'hidden', !show);
@@ -261,7 +280,7 @@ function padHud(c) {
     if (!stance.swing && duo.phase !== 'bowl') stance.aim = { x: stance.x + 0.32, y: 0.5 };
   }
   const watch = () => { sync(); requestAnimationFrame(watch); };
-  $('fullBtn').hidden = !$('stage').requestFullscreen;
+  $('fullBtn').hidden = $('cornerFull').hidden = !root.requestFullscreen;
   setControls(prefs.controls);
   requestAnimationFrame(watch);
 })();

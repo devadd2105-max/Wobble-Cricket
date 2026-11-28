@@ -74,7 +74,15 @@
   body.pads-solo{padding-bottom:8px}
   body.pads-solo #stage{width:min(99vw,(100vh - 80px)*1.8)}
   body.pads-solo:has(#coach:not([hidden])) #stage,body.pads-solo:has(#drills:not([hidden])) #stage{width:min(99vw,(100vh - 135px)*1.8)}
-  #stage:fullscreen{width:min(100vw,100vh*1.8);margin:auto}
+  /* big screen: the picture fills the window and the menus step out of the way */
+  #corner{position:absolute;left:1.2cqw;top:14.1cqw;display:flex;gap:.5cqw}
+  #corner button{height:3.6cqw;min-height:24px;padding:0 .9cqw;margin:0;border-radius:.6cqw;background:rgba(10,18,38,.8);color:#fff;font:800 1.35cqw system-ui,sans-serif}
+  body.big{padding:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center}
+  body.big>.bar:not(#coach):not(#drills):not(#runs):not(#throws),body.big>details,body.big>p{display:none}
+  body.big>.bar{margin:3px}
+  body.big #stage,body.big.pads-solo #stage{width:min(100vw,100vh*1.8);width:min(100vw,100dvh*1.8);max-width:100vw;min-width:0}
+  body.big canvas{border-radius:0}
+  body.big:has(#coach:not([hidden])) #stage,body.big:has(#drills:not([hidden])) #stage{width:min(100vw,(100vh - 48px)*1.8);width:min(100vw,(100dvh - 48px)*1.8)}
   @media (max-height:500px){
     body.buttons .bar{margin:2px;gap:6px}
     body.buttons .bar button{font-size:12px;padding:5px 8px}
@@ -83,7 +91,9 @@
     body.pads-solo #fielders,body.pads-solo label:has(>#fielders){display:none}
   }
   @media (orientation:portrait) and (max-width:700px){
-    body.buttons #stage,body.pads-solo #stage{width:99vw}
+    body.buttons #stage,body.pads-solo #stage,body.big #stage,body.big.pads-solo #stage{width:100vw}
+    #corner{left:auto;right:2cqw;top:41.5cqw}
+    #corner button{font-size:11px}
     #pads{position:relative;inset:auto;height:63cqw}
     #pads button,#pads .touch{font-size:3cqw}
     #pads .round{width:17cqw;height:17cqw}
@@ -116,6 +126,7 @@
   <button id="replayBtn" disabled>Replay</button>
   <button id="pauseBtn">Pause</button>
   <button id="fullBtn">Full screen</button>
+  <button id="bigBtn" class="on">Big screen</button>
   <button id="sound">Sound off</button>
   <label>Fielders: <input id="fielders" type="range" min="0" max="9" value="3"> <b id="count">3</b></label>
 </div>
@@ -154,6 +165,11 @@
 <div class="bar" id="share" hidden>Send this to your friend: <input id="link" readonly size="50" onfocus="this.select()"></div>
 <div id="stage">
 <canvas id="c" width="900" height="500"></canvas>
+<div id="corner" hidden>
+  <button id="menuBtn" aria-label="Show or hide the menu">&#9776; Menu</button>
+  <button id="cornerPause" aria-label="Pause">&#10074;&#10074;</button>
+  <button id="cornerFull" aria-label="Full screen">&#9974;</button>
+</div>
 <div id="pads" hidden>
   <div id="moveBox">
     <button id="moveLeft" class="touch" aria-label="Move batsman left">&#9664;</button>
