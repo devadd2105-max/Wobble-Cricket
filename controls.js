@@ -104,7 +104,7 @@ function scoreBar(c) {
   plate(6, y, 888, 38, 'rgba(244,246,250,.95)');
   plate(6, y, 10, 38, kit.slash || kit.shirt);
   duo.card.forEach((b, i) => {
-    const name = c.solo ? `Batter ${i + 1}` : `Player ${i + 1}`, row = y + 16 + i * 17;
+    const name = batterName(i, c.solo ? `Batter ${i + 1}` : `Player ${i + 1}`), row = y + 16 + i * 17;
     words(`${name}${i === duo.striker ? ' *' : ''}`, 28, row, 13, '#14213d');
     words(`${b.r} (${b.b})`, 170, row, 13, '#14213d');
   });
@@ -117,7 +117,7 @@ function scoreBar(c) {
     : c.practice || c.tutorial ? 'Practice' : `Run rate ${duo.balls ? (duo.score * 6 / duo.balls).toFixed(2) : '0.00'}`;
   words(line, 450, y + 32, 12, '#9fb4d8');
   words(duo.rule ? `Mystery: ${duo.rule.name}` : windText(duo.wind), 592, y + 16, 12, '#14213d');
-  words(duo.delivery ? `${duo.delivery.kind} ${duo.delivery.speed} km/h` : `Bowling ${duo.wickets}-${duo.score}`, 592, y + 32, 12, '#14213d');
+  words(duo.delivery ? `${names.bowler ? names.bowler + ',' : duo.delivery.kind} ${duo.delivery.speed} km/h` : `${names.bowler || 'Bowling'} ${duo.wickets}-${duo.score}`, 592, y + 32, 12, '#14213d');
   const done = duo.balls % 6 || (duo.balls && duo.phase !== 'ready' ? 6 : 0), over = done ? duo.recent.slice(-done) : [];
   for (let i = 0; i < 6; i++) {
     const x = 785 + i * 18, run = over[i];

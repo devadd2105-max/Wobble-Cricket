@@ -554,7 +554,7 @@ function runnerSpots() {
 function drawBatters() {
   const on = duo.striker, off = 1 - on;
   const kitted = i => ({ pads: true, gloves: true, skin: SKINS[i ? 2 : 0] });
-  const name = i => duo.cfg.solo ? (i === on ? 'You' : 'Partner') : `P${i + 1}`;
+  const name = i => batterName(i, duo.cfg.solo ? (i === on ? 'You' : 'Partner') : `P${i + 1}`);
   const moved = duo.running || (['live', 'result', 'over'].includes(duo.phase) && (duo.done || duo.progress));
   const since = FX.now - FX.ended, happy = (duo.phase === 'result' || duo.phase === 'over') && /^(SIX|FOUR)/.test(duo.msg);
   const hop = happy ? Math.abs(Math.sin(since * 8)) * 9 : 0;
@@ -579,7 +579,7 @@ function drawBatters() {
 // Run-up, the over-arm action with the ball in hand, then the follow-through
 function drawBowler() {
   const d = duo.delivery, them = opposition(), skin = SKINS[1], CREASE = 566;
-  const tag = d ? d.kind : '';
+  const tag = d ? names.bowler || d.kind : '';
   if (duo.cfg.fielding) return;
   if (d && duo.phase === 'runup') {
     const left = Math.max(duo.t / duo.runup, 0), pace = d.kind === 'Pacer';
@@ -662,12 +662,12 @@ function hud(on) {
     // the field map, kept small in the corner
     g.save(); g.translate(895, 5); g.scale(0.72, 0.72); g.translate(-895, -5); drawMap(); g.restore();
     scorebug(c);
-    if (d) chip(`${d.kind}: ${d.name}  ${d.speed} km/h`, 12, 62, '#ffffff');
+    if (d) chip(`${names.bowler || d.kind}: ${d.name}  ${d.speed} km/h`, 12, 62, '#ffffff');
     if (duo.shot) chip(`Timing: ${duo.shot.label} ${Math.round(duo.shot.quality * 100)}%`, 12, 90, duo.shot.label === 'Sweet spot' ? '#ffd000' : '#ffffff');
     chip(windText(duo.wind), 12, 466, '#ffffff');
     if (duo.rule) text(`Mystery over: ${duo.rule.name}`, 450, 485, 16, '#ffd166');
   }
-  if (duo.phase === 'ready') text(c.solo ? `${c.name || 'Your innings'}: ${ready}` : `Player ${on + 1} on strike: ${ready}`, mid, top, 22);
+  if (duo.phase === 'ready') text(c.solo ? `${c.name || 'Your innings'}: ${ready}` : `${batterName(on, `Player ${on + 1}`)} on strike: ${ready}`, mid, top, 22);
   if (duo.phase === 'live' && c.fielding) {
     const m = duo.map;
     for (const [end, name_, x] of [[0, "Striker's end", 200], [PITCH, "Bowler's end", 520]]) {
@@ -677,7 +677,8 @@ function hud(on) {
       words(`runner ${left.toFixed(2)} s away, ${Math.round(Math.hypot((m.held || duo.field[0]).x - end, (m.held || duo.field[0]).y))} m throw`, x, 436, 12, '#ffd166', 'center', 600);
     }
   } else if (duo.phase === 'live') {
-    const waiting = duo.calls[0] ? 'P1 says run. Player 2?' : duo.calls[1] ? 'P2 says run. Player 1?' : '';
+    const said = duo.calls[0] ? 0 : duo.calls[1] ? 1 : -1;
+    const waiting = said < 0 ? '' : `${batterName(said, `P${said + 1}`)} says run. ${batterName(1 - said, `Player ${2 - said}`)}?`;
     const danger = !duo.running ? 'Safe in the crease' : duo.map.throwTo ? 'DANGER: throw coming' : duo.map.held ? 'Careful: ball fielded' : 'Ball still loose';
     text(danger, mid, top + 30, 18);
     text(duo.running ? `${duo.returning ? 'Going back' : 'Running'}! ${duo.done} done` : waiting || `Run? ${duo.done} done`, mid, top, 28);

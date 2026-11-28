@@ -14,6 +14,18 @@ try {
 const buttonsOn = () => prefs.controls !== 'aim';
 const storePrefs = () => { try { localStorage.setItem('wobblePrefs', JSON.stringify(prefs)); } catch (e) {} };
 
+// ---------- names the player types in ----------
+const NAME_LENGTH = 12;
+const names = { bat: ['', ''], bowler: '' };
+const cleanName = v => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, NAME_LENGTH).trim() : '';
+try {
+  const s = JSON.parse(localStorage.getItem('wobbleNames')) || {};
+  names.bat = [0, 1].map(i => cleanName(s.bat && s.bat[i]));
+  names.bowler = cleanName(s.bowler);
+} catch (e) {}
+const storeNames = () => { try { localStorage.setItem('wobbleNames', JSON.stringify(names)); } catch (e) {} };
+const batterName = (i, otherwise) => names.bat[i] || otherwise;
+
 // ---------- rewards: looks and sounds only, never strength ----------
 const STANCES = ['Classic', 'Wide base', 'Low crouch'];
 const GLOVES = { White: '#f4f5f7', Gold: '#ffc300', Black: '#23252b' };

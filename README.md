@@ -16,6 +16,8 @@ On-screen buttons laid out like a mobile cricket game, with the camera behind th
 - The timing meter (top right) shows early, perfect or late. During a run the buttons become Run 1, Run 2,
   Cancel / Dive and Turn back (keys 1 to 4). P pauses, R replays.
 
+**Names** (on the picture) lets you type names for both batters and the bowler; they are saved on your device.
+
 During a match the picture fills the window. **Menu** (on the picture) brings back the modes and settings, and the
 button beside Pause goes full screen.
 

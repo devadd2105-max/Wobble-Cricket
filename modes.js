@@ -47,6 +47,41 @@
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && inMatch() && ['runup', 'bowl', 'live'].includes(duo.phase)) setPaused(true); });
 
+  // ---------- names ----------
+  const fields = ['name0', 'name1', 'nameBowler'];
+  let resumeAfter = false;
+  function showRunNames() {
+    for (const [i, span] of [...document.querySelectorAll('#runs>span')].entries()) span.firstChild.textContent = batterName(i, `Player ${i + 1}`) + ' ';
+  }
+  function openNames() {
+    resumeAfter = !paused;
+    setPaused(true);
+    $('pause').hidden = true;                // only the names box on show
+    [names.bat[0], names.bat[1], names.bowler].forEach((v, i) => { $(fields[i]).value = v; });
+    $('names').hidden = false;
+    $('name0').focus();
+  }
+  function closeNames(save) {
+    if (save) {
+      const [a, b, bowler] = fields.map(id => cleanName($(id).value));
+      names.bat = [a, b]; names.bowler = bowler;
+      storeNames(); showRunNames();
+    }
+    $('names').hidden = true;
+    document.activeElement.blur();
+    if (resumeAfter) setPaused(false); else $('pause').hidden = !paused;
+  }
+  $('namesBtn').addEventListener('click', openNames);
+  $('cornerNames').addEventListener('click', openNames);
+  $('namesCancel').addEventListener('click', () => closeNames(false));
+  $('names').querySelector('form').addEventListener('submit', e => { e.preventDefault(); closeNames(true); });
+  // typing a name must not play the game (L, F, B, P, R, the space bar and so on)
+  for (const kind of ['keydown', 'keyup']) $('names').addEventListener(kind, e => {
+    e.stopPropagation();
+    if (kind === 'keydown' && e.key === 'Escape') closeNames(false);
+  });
+  showRunNames();
+
   // ---------- replay ----------
   function watchAgain() { if (inMatch()) startReplay(); }
   $('replayBtn').addEventListener('click', watchAgain);

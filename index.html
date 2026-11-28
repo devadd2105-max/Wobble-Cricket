@@ -34,6 +34,12 @@
   body>p{margin:8px 130px}
   @media (max-width:600px){body>p{margin:8px}}
   #pause{position:fixed;inset:0;background:rgba(5,10,24,.78);display:flex;align-items:center;justify-content:center;z-index:5}
+  #names{position:fixed;inset:0;background:rgba(5,10,24,.78);display:flex;align-items:center;justify-content:center;z-index:6}
+  #names form{background:#14213d;border-radius:12px;padding:14px 24px;max-width:92vw;max-height:96vh;overflow:auto}
+  #names h2{margin:4px 0 10px}
+  #names label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0;font-weight:700}
+  #names input{font:600 16px system-ui,sans-serif;padding:7px 9px;border-radius:6px;border:0;width:11em;max-width:52vw}
+  #names p{margin:6px 0 12px;font-size:13px;opacity:.8}
   #pause>div{background:#14213d;border-radius:12px;padding:18px 24px;max-width:92vw;max-height:92vh;overflow:auto}
   #pause ul{text-align:left;line-height:1.6;padding-left:18px;margin-bottom:0}
   #coach b{background:#e9c46a;color:#111;border-radius:6px;padding:8px 12px}
@@ -127,6 +133,7 @@
   <button id="pauseBtn">Pause</button>
   <button id="fullBtn">Full screen</button>
   <button id="bigBtn" class="on">Big screen</button>
+  <button id="namesBtn">Names</button>
   <button id="sound">Sound off</button>
   <label>Fielders: <input id="fielders" type="range" min="0" max="9" value="3"> <b id="count">3</b></label>
 </div>
@@ -169,6 +176,7 @@
   <button id="menuBtn" aria-label="Show or hide the menu">&#9776; Menu</button>
   <button id="cornerPause" aria-label="Pause">&#10074;&#10074;</button>
   <button id="cornerFull" aria-label="Full screen">&#9974;</button>
+  <button id="cornerNames">&#9998; Names</button>
 </div>
 <div id="pads" hidden>
   <div id="moveBox">
@@ -211,6 +219,14 @@
     <li>L: loft. F / B: front or back foot. R: replay. P or Esc: pause.</li>
   </ul>
 </div></div>
+<div id="names" class="overlay" hidden role="dialog" aria-label="Names"><form>
+  <h2>Names</h2>
+  <label>Batter 1 <input id="name0" maxlength="12" autocomplete="off" placeholder="Batter 1"></label>
+  <label>Batter 2 <input id="name1" maxlength="12" autocomplete="off" placeholder="Batter 2"></label>
+  <label>Bowler <input id="nameBowler" maxlength="12" autocomplete="off" placeholder="Pacer / Spinner"></label>
+  <p>Leave a box empty to use the usual name.</p>
+  <button type="submit" class="on">Save</button> <button type="button" id="namesCancel">Cancel</button>
+</form></div>
 <div class="bar" id="runs" hidden>
   <span>Player 1 <button data-p="0" data-n="1">Run 1 [1]</button> <button data-p="0" data-n="2">Run 2 [2]</button> <button data-c>Cancel / Dive [3]</button> <button data-b>Turn back [4]</button></span>
   <span id="p2">Player 2 <button data-p="1" data-n="1">Run 1 [9]</button> <button data-p="1" data-n="2">Run 2 [0]</button> <button data-c>Cancel / Dive [8]</button> <button data-b>Turn back [7]</button></span>
