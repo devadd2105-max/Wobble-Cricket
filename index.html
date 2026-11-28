@@ -7,13 +7,28 @@
 <style>
   body{margin:0;background:#14213d;color:#fff;font-family:system-ui,sans-serif;text-align:center}
   canvas{width:min(96vw,900px);touch-action:none;border-radius:8px;cursor:crosshair}
+  .bar{display:flex;gap:16px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px}
+  button{font:600 16px system-ui,sans-serif;padding:10px 16px;border:0;border-radius:6px;cursor:pointer;touch-action:manipulation;background:#eee;color:#111}
+  button.on{background:#e9c46a}
+  button:disabled{opacity:.55;cursor:default}
+  [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <h1>Wobble Cricket</h1>
-<p><label>Fielders: <output id="count">3</output><br><input id="fielders" type="range" min="0" max="9" value="3"></label></p>
+<div class="bar">
+  <button id="solo" class="on">1 player</button>
+  <button id="duo">2 players</button>
+  <label>Fielders: <input id="fielders" type="range" min="0" max="9" value="3"> <b id="count">3</b></label>
+</div>
 <canvas id="c" width="900" height="500"></canvas>
+<div class="bar" id="runs" hidden>
+  <span>Player 1: <button data-p="0" data-n="1">Run 1 (key 1)</button> <button data-p="0" data-n="2">Run 2 (key 2)</button></span>
+  <span>Player 2: <button data-p="1" data-n="1">Run 1 (key 9)</button> <button data-p="1" data-n="2">Run 2 (key 0)</button></span>
+</div>
 <p>Move the mouse (or drag) to swing. Click or tap to start. Protect your stumps and avoid the fielders.</p>
+<p id="help" hidden>The player on strike holds the mouse. To run, <b>both</b> players must press a run button.</p>
 <script src="game.js"></script>
+<script src="duo.js"></script>
 </body>
 </html>

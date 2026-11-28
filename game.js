@@ -11,6 +11,7 @@ const bestKey = () => fielderCount === 3 ? 'wobbleBest' : 'wobbleBest' + fielder
 function loadBest() { best = 0; try { best = Number(localStorage.getItem(bestKey())) || 0; } catch (e) {} }
 
 const mouse = { x: 190, y: 420 };
+let mode = 'solo';
 let angle = 1.3, spin = 0;               // bat angle (radians) and angular speed
 let ball = null, fielders = [];
 
@@ -63,9 +64,10 @@ function newBall() {
 
 function placeFielders() {
   fielders = [];
-  const gap = 480 / (fielderCount || 1);   // one column each, so they spread out
+  // one column per fielder, so they spread out however many there are
+  const gap = 460 / Math.max(fielderCount, 1);
   for (let i = 0; i < fielderCount; i++) {
-    fielders.push({ x: 380 + (i + 0.2 + Math.random() * 0.6) * gap, y: 130 + Math.random() * 240, r: 26 });
+    fielders.push({ x: 360 + i * gap + Math.random() * gap, y: 120 + Math.random() * 260, r: fielderCount > 6 ? 20 : 26 });
   }
 }
 
@@ -184,6 +186,7 @@ function aim(e) {
 cv.addEventListener('pointermove', aim);
 cv.addEventListener('pointerdown', e => {
   aim(e);
+  if (mode === 'duo') return duoClick();
   if (state === 'title' || (state === 'over' && wait <= 0)) start();
 });
 
@@ -193,6 +196,7 @@ setFielders();
 let last = 0;
 function loop(t) {
   const dt = Math.min((t - last) / 1000 || 0, 1 / 30);
-  last = t; update(dt); draw(); requestAnimationFrame(loop);
+  last = t;
+  if (mode === 'duo') { duoUpdate(dt); duoDraw(); } else { update(dt); draw(); } requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

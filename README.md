@@ -6,13 +6,24 @@ A physics cricket game in plain JavaScript and HTML canvas, with no libraries.
 
 Use the slider to set 0 to 9 fielders. Changing it starts a new innings, and each setting has its own best score.
 
+## Fielders
+Use the slider to set 0 to 9 fielders.
+
+## Two players (same device)
+- The player on strike holds the mouse. Click to start each delivery.
+- A pacer or spinner runs in, and the ball type and speed are shown.
+- The corner map shows the ball and the fielders.
+- To run, both players press Run 1 or Run 2 (keys 1/2 and 9/0). If they differ, they run 1.
+- Bowled, caught and run out. Odd runs and the end of an over change the strike.
+- The innings ends after 3 wickets. LBW, wides and no balls are not included.
+
 ## How it works
 - **Batter:** a ragdoll using Verlet integration, with distance constraints for bones.
 - **Bat:** a damped spring follows the mouse angle, so it has weight.
 - **Ball:** gravity and bounce, with bat speed added to the shot on contact.
 - **Substeps:** 10 per frame so a fast ball does not pass through the bat.
 
-## Scoring
+## Scoring (1 player)
 Over the right edge: 6 on the full, 4 after a bounce. Shorter shots score 1 to 3.
 You are out if bowled, or caught by a fielder before the ball bounces.
 
