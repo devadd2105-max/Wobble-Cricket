@@ -10,7 +10,8 @@ let fielderCount = 3;
 const bestKey = () => fielderCount === 3 ? 'wobbleBest' : 'wobbleBest' + fielderCount; // one best per setting
 function loadBest() { best = 0; try { best = Number(localStorage.getItem(bestKey())) || 0; } catch (e) {} }
 
-const mouse = { x: 190, y: 420 };
+const mouse = { x: 190, y: 420 };   // bat target in the swing plane
+const pointer = { x: 0, y: 0 };       // pointer on the screen
 let mode = 'solo';
 let angle = 1.3, spin = 0;               // bat angle (radians) and angular speed
 let ball = null, fielders = [];
@@ -154,35 +155,14 @@ function text(s, x, y, size, col = '#fff') {
   g.fillStyle = col; g.font = `bold ${size}px system-ui,sans-serif`; g.textAlign = 'center'; g.fillText(s, x, y);
 }
 
-function draw() {
-  g.fillStyle = '#8ecae6'; g.fillRect(0, 0, W, GROUND);
-  g.fillStyle = '#4f9d52'; g.fillRect(0, GROUND, W, H - GROUND);
-  g.fillStyle = '#d9b98a'; g.fillRect(60, GROUND, 460, 12);
-  for (let i = 0; i < 3; i++) line(STUMP.x + i * 9, STUMP.top, STUMP.x + i * 9, GROUND, 4, '#7a4b22');
-  for (const f of fielders) {
-    dot(f.x, f.y, f.r, 'rgba(230,57,70,.35)'); dot(f.x, f.y - 7, 7, '#9d0208');
-    line(f.x, f.y, f.x, f.y + 12, 6, '#9d0208'); line(f.x - 14, f.y - 4, f.x + 14, f.y - 4, 4, '#9d0208');
-  }
-  for (const [a, b] of bones) line(a.x, a.y, b.x, b.y, 9, '#f8f9fa');
-  dot(body.head.x, body.head.y, 14, '#c68642');
-  dot(body.head.x, body.head.y - 6, 12, '#1d3557');
-  const bat = batLine();
-  line(body.neck.x, body.neck.y + 6, bat.hx, bat.hy, 7, '#c68642');
-  line(bat.hx, bat.hy, bat.ax, bat.ay, 5, '#222');
-  line(bat.ax, bat.ay, bat.bx, bat.by, BAT.width * 2, '#e9c46a');
-  line(838, 330, 838, GROUND, 10, '#457b9d'); dot(838, 316, 13, '#c68642');
-  if (ball) dot(ball.x, ball.y, R, '#d00000');
-  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(12, 12, 230, 36);
-  text(`Runs ${score}    Best ${best}`, 127, 37, 18);
-  if (state === 'title') text('Click to play', W / 2, 220, 40, '#14213d');
-  else if (msg) text(msg, W / 2, 110, 44, '#14213d');
-  if (state === 'over') text('Click to bat again', W / 2, 160, 24, '#14213d');
-}
+let draw = () => {};   // replaced by render3d.js
 
 function aim(e) {
   const r = cv.getBoundingClientRect();
-  mouse.x = (e.clientX - r.left) * W / r.width;
-  mouse.y = (e.clientY - r.top) * H / r.height;
+  pointer.x = (e.clientX - r.left) * W / r.width;
+  pointer.y = (e.clientY - r.top) * H / r.height;
+  const hit = planePoint(pointer.x, pointer.y);
+  if (hit) Object.assign(mouse, hit);
 }
 cv.addEventListener('pointermove', aim);
 cv.addEventListener('pointerdown', e => {

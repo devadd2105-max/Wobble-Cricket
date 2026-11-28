@@ -220,13 +220,7 @@ function duoUpdate(dt) {
   if (duo.phase === 'result' && duo.t <= 0) { duo.phase = 'ready'; duoReset(); }
 }
 
-function runner(x, colour, label, swing) {
-  line(x, 372, x - 12 * swing, GROUND, 8, colour); line(x, 372, x + 12 * swing, GROUND, 8, colour);
-  line(x, 372, x, 322, 11, colour); dot(x, 306, 13, '#c68642');
-  line(x, 335, x + 22, 365, 5, '#e9c46a');
-  text(label, x, 282, 16, '#14213d');
-}
-function stumps(x) { for (let i = 0; i < 3; i++) line(x + i * 9, STUMP.top, x + i * 9, GROUND, 4, '#7a4b22'); }
+let duoDraw = () => {};   // replaced by render3d.js
 
 function drawMap() {
   const cx = 780, cy = 120, k = 105 / ROPE;
@@ -251,62 +245,9 @@ function drawMap() {
 }
 
 function aimClick() {
-  const dx = mouse.x - 763, dy = mouse.y - 120;
-  if (Math.hypot(mouse.x - 780, mouse.y - 120) > 112) return false;
-  opts.aim = Math.atan2(dy, dx);
+  if (Math.hypot(pointer.x - 780, pointer.y - 120) > 112) return false;
+  opts.aim = Math.atan2(pointer.y - 120, pointer.x - 763);
   return true;
-}
-
-function duoDraw() {
-  const ground = GROUNDS[save.ground];
-  g.fillStyle = ground.sky; g.fillRect(0, 0, W, GROUND);
-  g.fillStyle = ground.grass; g.fillRect(0, GROUND, W, H - GROUND);
-  g.fillStyle = '#d9b98a'; g.fillRect(60, GROUND, 640, 12);
-  stumps(STUMP.x); stumps(665);
-  line(150, GROUND, 150, GROUND + 12, 3, '#fff'); line(FAR_X - 10, GROUND, FAR_X - 10, GROUND + 12, 3, '#fff');
-  if (!duo) { text('2 players: click to start', W / 2, 220, 36, '#14213d'); return; }
-  const on = duo.striker, off = 1 - on, name = i => duo.cfg.solo ? (i === on ? 'You' : 'Partner') : `P${i + 1}`;
-  if (duo.running || (duo.phase !== 'ready' && duo.phase !== 'runup' && duo.phase !== 'bowl' && (duo.done || duo.progress))) {
-    const p = duo.progress, swing = Math.sin(p * 18) || 0.6;
-    runner(NEAR_X + 30 + (FAR_X - NEAR_X - 60) * p, COLOURS[on], name(on), swing);
-    runner(FAR_X - 30 - (FAR_X - NEAR_X - 60) * p, COLOURS[off], name(off), swing);
-  } else {
-    for (const [a, b] of bones) line(a.x, a.y, b.x, b.y, 9, COLOURS[on]);
-    dot(body.head.x, body.head.y, 14, '#c68642');
-    const bat = batLine();
-    line(body.neck.x, body.neck.y + 6, bat.hx, bat.hy, 7, '#c68642');
-    line(bat.ax, bat.ay, bat.bx, bat.by, BAT.width * 2, '#e9c46a');
-    text(name(on), body.head.x, body.head.y - 22, 16, '#14213d');
-    runner(FAR_X - 40, COLOURS[off], name(off), 0.6);
-  }
-  if (duo.delivery) {
-    const d = duo.delivery;
-    if (duo.phase === 'runup') {
-      const left = Math.max(duo.t / duo.runup, 0);
-      runner(670 + left * (d.kind === 'Pacer' ? 190 : 80), '#457b9d', d.kind, Math.sin(left * 30));
-    } else runner(690, '#457b9d', d.kind, 0.6);
-    text(`${d.kind}: ${d.name}, ${d.speed} km/h`, 340, 76, 20, '#14213d');
-  }
-  if (ball) dot(ball.x, ball.y, R, '#d00000');
-  drawMap();
-  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(12, 12, 430, 36);
-  const c = duo.cfg, goal = c.target ? `/${c.target}` : '';
-  text(`Runs ${duo.score}${goal}   Wickets ${duo.wickets}/${c.wickets}   Overs ${Math.floor(duo.balls / 6)}.${duo.balls % 6}${c.overs ? '/' + c.overs : ''}`, 227, 37, 18);
-  if (duo.bonus) text(`Bonus ${duo.bonus}`, 500, 37, 18, '#fff');
-  if (duo.shot) text(`Timing: ${duo.shot.label} ${Math.round(duo.shot.quality * 100)}%`, 340, 110, 18, duo.shot.label === 'Perfect' ? '#7a4b00' : '#14213d');
-  if (duo.comment && duo.phase !== 'live') text(duo.comment, 340, 190, 20, '#fff');
-  text('Tap map to aim', 780, 268, 13, '#14213d');
-  if (duo.phase === 'ready') text(duo.cfg.solo ? `${duo.cfg.name}: click when ready` : `Player ${on + 1} on strike: click when ready`, 340, 150, 28, '#14213d');
-  if (duo.phase === 'live') {
-    const waiting = duo.calls[0] ? 'P1 says run. Player 2?' : duo.calls[1] ? 'P2 says run. Player 1?' : '';
-    text(duo.running ? `Running! ${duo.done} done` : waiting || `Run? ${duo.done} done`, 340, 150, 28, '#14213d');
-  }
-  if (duo.msg && (duo.phase === 'result' || duo.phase === 'over')) text(duo.msg, 340, 150, 36, '#14213d');
-  if (duo.phase === 'over') {
-    g.fillStyle = 'rgba(10,20,40,.92)'; g.fillRect(180, 160, 540, 310);
-    text(`${duo.verdict}. Click ${duo.cfg.league ? 'for the league' : 'to play again'}`.replace('!.', '!'), 450, 192, 22, '#fff');
-    drawWagon();
-  }
 }
 
 const runButtons = () => Array.from(document.querySelectorAll('button[data-p]'));

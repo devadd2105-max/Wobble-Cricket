@@ -1,6 +1,7 @@
 # Wobble Cricket
 
-A physics cricket game in plain JavaScript and HTML canvas, with no libraries.
+A 3D physics cricket game in plain JavaScript and HTML canvas, with no libraries.
+The first 2D edition is in [Wobble-Cricket-Original](https://github.com/devadd2105-max/Wobble-Cricket-Original).
 
 **Play:** open `index.html`. Move the mouse (or drag) to swing; click to start.
 

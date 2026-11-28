@@ -122,6 +122,7 @@
   };
   pad.addEventListener('pointerdown', e => {
     move(e);
+    pointer.x = pointer.y = 0;       // a pad tap never counts as aiming on the map
     if (mode === 'duo') duoClick(); else if (state === 'title' || (state === 'over' && wait <= 0)) start();
   });
   pad.addEventListener('pointermove', move);
