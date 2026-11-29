@@ -16,7 +16,7 @@ function footFactor() {
   const foot = play3.foot !== 'none' ? play3.foot : stance && stance.z > 1.55 ? 'front' : stance && stance.z < 0.95 ? 'back' : 'none';
   if (!d || foot === 'none') return 1;
   const want = d.bounceAt < 220 ? 'front' : d.bounceAt > 360 ? 'back' : null;
-  return !want ? 1 : foot === want ? 1.25 : 0.65;
+  return !want ? 1 : foot === want ? 1.25 : d.easy ? 1 : 0.65;
 }
 
 function newWind(rng = Math.random) { const a = rng() * Math.PI * 2, s = rng() * 2.5; return { x: Math.cos(a) * s, y: Math.sin(a) * s }; }

@@ -2,13 +2,15 @@
 // Game feel and match craft: contact feedback, running risk, fielder strengths, field settings,
 // match moments, shot-mastery rewards, last-ball replay and fielding practice.
 
-const prefs = { trail: 'short', guide: true, preset: 'balanced', controls: 'buttons', radar: true, camera: 'shoulder' };
+const prefs = { trail: 'short', guide: true, preset: 'balanced', controls: 'buttons', radar: true, camera: 'shoulder', level: 'easy' };
+const EASY = { pace: 0.45, forgive: 0.8, reach: 0.3 };   // slower ball; share of a timing slip removed; slips up to this many seconds
 try {
   const s = JSON.parse(localStorage.getItem('wobblePrefs')) || {};
   if (['off', 'short', 'long'].includes(s.trail)) prefs.trail = s.trail;
   if (['balanced', 'attacking', 'defensive', 'boundary'].includes(s.preset)) prefs.preset = s.preset;
   if (typeof s.guide === 'boolean') prefs.guide = s.guide;
   if (s.controls === 'aim') prefs.controls = 'aim';
+  if (s.level === 'normal') prefs.level = 'normal';
   if (s.radar === false) prefs.radar = false;
   if (['shoulder', 'broadcast', 'batter', 'side'].includes(s.camera)) prefs.camera = s.camera;
 } catch (e) {}

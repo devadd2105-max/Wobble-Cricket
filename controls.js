@@ -26,12 +26,16 @@ function playShot(kind) {
   const at = arrival3(ball, duo.delivery, contactPlane(stance));
   // the wrong foot for the length also means not quite getting the bat to the ball
   const length = duo.delivery.bounceAt, want = length < 220 ? 'front' : length > 360 ? 'back' : null;
-  const off = foot !== 'none' && want && foot !== want ? (want === 'front' ? 0.07 : -0.07) : 0;
+  const off = !duo.delivery.easy && foot !== 'none' && want && foot !== want ? (want === 'front' ? 0.07 : -0.07) : 0;
   stance.aim = { x: at.x + (Math.random() - 0.5) * 0.02, y: at.y + off + (Math.random() - 0.5) * 0.02 };
-  duo.meter = { err: (toContact() - SWING_LEAD) * toughness(duo.delivery) };      // + means pressed too early
+  // Easy: a press that is a little early or late is pulled most of the way to the right moment
+  const slip = toContact() - SWING_LEAD;                                          // seconds; + means early
+  const help = duo.delivery.easy && Math.abs(slip) <= EASY.reach ? slip * EASY.forgive : 0;
+  duo.meter = { err: (slip - help) * toughness(duo.delivery) };
   const gone = toContact() < 0;               // already past him: he can swing, but not reach it
   stance.pose = batPose(stance);
   const swung = startSwing(stance);
+  if (swung && !gone) stance.swing.t = -help;      // wait a moment if early, catch up if late
   if (swung && gone) { stance.swing.missed = true; cue('Too late', '#ff9f1c', 0.8); }
   return swung;
 }
@@ -136,6 +140,12 @@ function padHud(c) {
   // the field radar, top left
   if (prefs.radar) { g.save(); g.translate(62, 62); g.scale(0.47, 0.47); g.translate(-780, -120); drawMap(); g.restore(); }
   if (duo.phase !== 'over' && !duo.cfg.fielding) { timingMeter(); deliveryCard(); }   // no batting in fielding practice
+  // Easy: say when to press, early enough for a person to react
+  if (duo.phase === 'bowl' && ball && duo.delivery.easy && !stance.used && toContact() > 0) {
+    const now = toContact() - SWING_LEAD <= 0.22;
+    plate(375, 96, 150, 40, now ? '#1f8a70' : 'rgba(10,18,38,.8)');
+    words(now ? 'HIT NOW!' : 'Wait...', 450, 123, 22, '#ffffff', 'center');
+  }
   if (duo.shot && duo.phase === 'live') chip(`${duo.shot.label} ${Math.round(duo.shot.quality * 100)}%`, 124, 12, duo.shot.label === 'Sweet spot' ? '#ffd000' : '#ffffff');
   if (duo.phase !== 'over') scoreBar(c);
 }

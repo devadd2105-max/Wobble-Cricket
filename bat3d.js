@@ -39,7 +39,7 @@ function pitchDepth(at) {
 const lineAcross = line => line * (SIM.stumps.half / 11);
 
 function release3(d) {
-  const r = SIM.release, speed = d.speed / 3.6 * SIM.pace;
+  const r = SIM.release, speed = d.speed / 3.6 * (d.pace || SIM.pace);
   const full = d.bounceAt <= 100, zb = full ? 0.2 : pitchDepth(d.bounceAt);
   const t = (r.z - zb) / speed;
   // the ball swings in the air on its way, but still lands where the bowler meant
@@ -132,7 +132,7 @@ function stepStance(s, dt, ready, move = { x: 0, z: 0 }, footZ = SIM.crease.star
   s.swing.t += dt;
   s.pose = s.swing.pose;
   const w = SIM.swing, t = s.swing.t;
-  s.phi = t < w.snapTime ? w.back + (w.snap - w.back) * t / w.snapTime : Math.min(w.end, w.snap + w.rate * (t - w.snapTime));
+  s.phi = t < w.snapTime ? w.back + (w.snap - w.back) * Math.max(0, t) / w.snapTime : Math.min(w.end, w.snap + w.rate * (t - w.snapTime));
 }
 
 // Does the swinging bat touch the ball? If so, say exactly how.

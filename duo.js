@@ -86,8 +86,11 @@ function duoClick() {
   if (duo.cfg.fielding) return fieldingStart();
   rec = []; recCount = 0;
   startOver();
-  const d = bowlerMood(chooseDelivery());
+  let d = bowlerMood(chooseDelivery());
+  // Easy is for on-screen buttons only. Friend challenges and the league stay the same for everyone.
+  if (prefs.level === 'easy' && buttonsOn() && !duo.cfg.challenge && !duo.cfg.league) d = { ...d, easy: true, pace: EASY.pace };
   duo.delivery = d;
+  if (d.easy) duo.easyBalls = true;      // easy and normal best scores are kept apart
   duo.phase = 'runup'; duo.msg = '';
   duo.t = d.kind === 'Pacer' ? 1.25 : 0.95;
   duo.runup = duo.t;

@@ -157,6 +157,8 @@
     if (duo.phase === 'ready' && !duo.cfg.challenge && !duo.cfg.fielding) duo.field = newField();
     else cue('New field from the next ball', '#ffd166');
   });
+  $('level').value = prefs.level;
+  $('level').addEventListener('change', e => { prefs.level = e.target.value; storePrefs(); cue(`${e.target.value === 'easy' ? 'Easy' : 'Normal'} from the next ball`, '#ffd166'); });
   $('trail').value = prefs.trail;
   $('trail').addEventListener('change', e => { prefs.trail = e.target.value; storePrefs(); });
   $('guide').checked = prefs.guide;

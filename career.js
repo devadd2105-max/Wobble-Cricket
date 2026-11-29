@@ -166,7 +166,7 @@ function matchResult() {
   const c = duo.cfg;
   if (c.practice || c.tutorial) return 'Practice over';
   if (c.quick) {
-    const key = 'wobbleQuick' + Math.min(duo.fewest, fielderCount) + (prefs.preset === 'balanced' ? '' : prefs.preset);
+    const key = 'wobbleQuick' + Math.min(duo.fewest, fielderCount) + (prefs.preset === 'balanced' ? '' : prefs.preset) + (duo.easyBalls ? 'easy' : '');
     let top = 0;
     try { top = Number(localStorage.getItem(key)) || 0; localStorage.setItem(key, Math.max(top, duo.score)); } catch (e) {}
     return duo.score > top ? `New best: ${duo.score}` : `Out for ${duo.score}. Best ${top}`;
