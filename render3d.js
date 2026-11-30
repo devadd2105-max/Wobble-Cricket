@@ -433,7 +433,7 @@ duoDraw = function () {
   glide();
   newFrame();
   wickets3(STUMP.x + 9); wickets3(585);
-  if (!duo) { present(); finishPicture(); if (aerial) return text(venue.name, W / 2, 40, 30); text('2 players: click to start', W / 2, 140, 36); return; }
+  if (!duo) { present(); finishPicture(); if (aerial) return text(venue.name, W / 2, 40, 30); text('2 players: tap or click to start', W / 2, 140, 36); return; }
   drawBatters();
   drawBowler();
   drawFielders();

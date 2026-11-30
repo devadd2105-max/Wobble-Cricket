@@ -97,7 +97,9 @@ function chooseDelivery() {
 // Turn bat contact into a shot: timing quality, aim, loft and shot type
 function shotFrom(hit) {
   const shot = SHOTS[opts.shot];
-  const grip = GRIPS[play3.grip], intent = INTENT[play3.intent];
+  // a trick shot has to be hit: soft hands (Push) would only pop it up to the keeper
+  const how = opts.shot > 0 && play3.intent === 'soft' ? 'normal' : play3.intent;
+  const grip = GRIPS[play3.grip], intent = INTENT[how];
   const window = 75 * bat().window * shot.window * grip.window * intent.window * footFactor() * (1 + 0.12 * stat('Timing'));
   const early = (hit.x - 215) / window;
   const across = Math.abs((hit.z || 0) - (typeof swingZ === 'number' ? swingZ : 0));   // not quite to the line
@@ -113,9 +115,9 @@ function shotFrom(hit) {
   let label = quality > 0.8 ? 'Sweet spot' : quality > 0.45 ? 'Good' : 'Mistimed';
   // in 3D, meeting the ball late keeps it down and meeting it on the up lifts it
   if (hit.phi !== undefined) lift += Math.max(-0.25, Math.min(0.6, hit.phi)) * 0.3;
-  if (quality > 0.8 && play3.intent !== 'soft') speed = Math.max(speed, 28 * power);
+  if (quality > 0.8 && how !== 'soft') speed = Math.max(speed, 28 * power);
   // the drive pays for getting right to the line; trick shots pay for perfect timing
-  if (opts.shot === 0 && play3.intent !== 'soft') speed *= across <= 3 ? 1.07 : across > 8 ? 0.88 : 1;
+  if (opts.shot === 0 && how !== 'soft') speed *= across <= 3 ? 1.07 : across > 8 ? 0.88 : 1;
   if (opts.shot > 0 && quality > 0.8) speed *= 1.08;
   // going aerial with the drive is a risk: only a well timed one clears the field
   if (opts.shot === 0 && lift > 0.3) speed = quality > 0.93 ? Math.min(speed, 28.5 * power) : quality > 0.8 ? Math.min(speed * 0.88, 26 * power) : speed * 0.74;
@@ -125,7 +127,7 @@ function shotFrom(hit) {
   if (quality < 0.15) {                  // a thin edge to the keeper or slips
     label = 'Edge'; dir = Math.PI + (Math.random() - 0.5) * 0.9; speed = 14; lift = 0.2;
   }
-  const risky = opts.shot > 0 || play3.intent === 'power';
+  const risky = opts.shot > 0 || how === 'power';
   if (risky && quality < 0.7) { label = quality < 0.3 ? 'Edge' : 'Mistimed'; speed = Math.min(speed, 13); lift = 1.05; dir = quality < 0.6 ? Math.PI + (dir % 0.5) : dir % 0.5; }
   return { dir, speed: Math.min(speed, 34), lift, quality, label };
 }

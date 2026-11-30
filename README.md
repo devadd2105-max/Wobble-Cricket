@@ -23,6 +23,9 @@ button beside Pause goes full screen.
 
 Settings can hide the field map, or put the camera behind the bowler or at an angle.
 
+**Difficulty** starts on **Easy** (with the on-screen buttons): a slower ball, a **HIT NOW!** cue, forgiving timing and
+fielders who drop more. Choose **Normal** under settings for the full game. Challenge links and the league are always Normal.
+
 **Move to aim** is the other choice under settings: move to aim the bat, click or tap to swing, W A S D for footwork.
 
 ## Modes
