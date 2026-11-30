@@ -382,7 +382,8 @@ const overShoulder = () => look([-185, 175, 28], [320, 58, 2]);
 const soloCamera = () => aerial ? aerialCamera() : play3.camera === 'broadcast' && !buttonsOn() ? look([930, 230, 90], [120, 25, -5]) : look([-215, 235, 500], [295, 55, -20]);
 function battingCamera(eye, target) {
   if (aerial) return aerialCamera();
-  if (play3.camera === 'batter') return look([-340, 265, 0], [300, 30, 0]);     // straight behind him and further back
+  // with Move to aim this is the usual view and stays close; with the buttons it sits further back than over the shoulder
+  if (play3.camera === 'batter') return buttonsOn() ? look([-340, 265, 0], [300, 30, 0]) : look([-190, 178, 40], [300, 30, 2]);
   if (play3.camera === 'shoulder') return overShoulder();
   if (play3.camera === 'broadcast') return behindBowler();
   look(eye, target);
@@ -626,7 +627,7 @@ function drawFielders() {
   duo.field.forEach((f, i) => {
     const keeper = f.role === 'keeper';
     if (f.role === 'bowler' && !live) return;              // he is the one bowling
-    if (keeper && !live && (play3.camera === 'shoulder' || play3.camera === 'batter') && !replay) return;   // he would stand right in front of the camera
+    if (keeper && !live && (play3.camera === 'shoulder' || (play3.camera === 'batter' && buttonsOn())) && !replay) return;   // he would stand right in front of the camera
     const s = strideOf(f), running = s.moving > 0;
     const look_ = live && m ? Math.atan2(m.y - f.y, m.x - f.x) : Math.atan2(-f.y, -f.x);
     const o = { face: running ? s.face : look_, skin: SKINS[i % 4], pads: keeper, gloves: keeper };
