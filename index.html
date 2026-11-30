@@ -27,6 +27,11 @@
     #runs button{font-size:13px;padding:11px 6px;max-width:112px}
   }
   #runs.waiting{visibility:hidden}
+  /* the throw buttons stay at the bottom of the window: there is no time to scroll for them */
+  #throws:not([hidden]){position:fixed;left:0;right:0;bottom:0;margin:0;padding:6px;gap:6px 18px;background:rgba(10,20,40,.92);z-index:3}
+  #throws button{font-size:14px;padding:10px 9px;margin:2px}
+  body:has(#throws:not([hidden])) #stage{width:min(99vw,(100vh - 190px)*1.8)}
+  @media (max-height:500px){body:has(#throws:not([hidden])) #stage{width:min(99vw,(100vh - 90px)*1.8)} #throws button{font-size:12px;padding:9px 6px;margin:1px}}
   summary{cursor:pointer;font-weight:600;margin:4px}
   .bar{gap:10px;margin:5px}
   .bar button{font-size:14px;padding:8px 12px}

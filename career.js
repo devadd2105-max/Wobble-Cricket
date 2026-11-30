@@ -176,7 +176,7 @@ function matchResult() {
   if (c.target) {
     const won = duo.score >= c.target;
     if (c.league) leagueResult(won);
-    return won ? 'Target reached: you win!' : `Short by ${c.target - duo.score}`;
+    return won ? 'Target reached: you win!' : duo.score === c.target - 1 ? 'Scores level: a tie' : `Short by ${c.target - duo.score}`;
   }
   if (c.challenge) shareChallenge();
   return `Innings over: ${duo.score + duo.bonus} points`;

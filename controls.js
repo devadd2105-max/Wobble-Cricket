@@ -37,6 +37,7 @@ function playShot(kind) {
   const swung = startSwing(stance);
   if (swung && !gone) stance.swing.t = -help;      // wait a moment if early, catch up if late
   if (swung && gone) { stance.swing.missed = true; cue('Too late', '#ff9f1c', 0.8); }
+  else if (swung && duo.delivery.easy && slip > EASY.reach) cue('Too early', '#ff9f1c', 0.8);
   return swung;
 }
 
@@ -142,7 +143,7 @@ function padHud(c) {
   if (duo.phase !== 'over' && !duo.cfg.fielding) { timingMeter(); deliveryCard(); }   // no batting in fielding practice
   // Easy: say when to press, early enough for a person to react
   if (duo.phase === 'bowl' && ball && duo.delivery.easy && !stance.used && toContact() > 0) {
-    const now = toContact() - SWING_LEAD <= 0.22;
+    const now = toContact() - SWING_LEAD <= EASY.cue;
     plate(375, 96, 150, 40, now ? '#1f8a70' : 'rgba(10,18,38,.8)');
     words(now ? 'HIT NOW!' : 'Wait...', 450, 123, 22, '#ffffff', 'center');
   }

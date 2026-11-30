@@ -3,7 +3,8 @@
 // match moments, shot-mastery rewards, last-ball replay and fielding practice.
 
 const prefs = { trail: 'short', guide: true, preset: 'balanced', controls: 'buttons', radar: true, camera: 'shoulder', level: 'easy' };
-const EASY = { pace: 0.45, forgive: 0.8, reach: 0.3 };   // slower ball; share of a timing slip removed; slips up to this many seconds
+// slower ball; share of a timing slip removed; slips up to this many seconds; how early "HIT NOW!" lights up
+const EASY = { pace: 0.45, forgive: 0.92, reach: 0.55, cue: 0.45, catch: 0.4 };   // catch: fielders hold fewer
 try {
   const s = JSON.parse(localStorage.getItem('wobblePrefs')) || {};
   if (['off', 'short', 'long'].includes(s.trail)) prefs.trail = s.trail;
@@ -313,6 +314,8 @@ const THROWS = {
 const CHANCES = 10;
 function fieldingStart() {
   if (duo.phase !== 'ready') return;
+  // on a short screen, bring the whole picture into view above the throw buttons
+  if (innerHeight <= 500) document.getElementById('stage').scrollIntoView({ block: 'start' });
   const a = Math.random() * Math.PI * 2, r = rand(11, 24), names = Object.keys(TRAITS);
   const man = { x: CENTRE.x + Math.cos(a) * r, y: Math.sin(a) * r, trait: names[Math.floor(Math.random() * 3)] };
   duo.field = [man, ...fieldSpots(0)];
@@ -369,6 +372,6 @@ function fieldingEnd(why, out) {
   duo.balls++; duo.recent.push(out ? 1 : 0); duo.running = false;
   const over = duo.balls >= CHANCES;
   duo.msg = why; duo.phase = over ? 'over' : 'result'; duo.t = 1.8;
-  if (over) duo.verdict = `${duo.score} run outs from ${CHANCES} chances`;
+  if (over) duo.verdict = `${duo.score} run out${duo.score === 1 ? '' : 's'} from ${CHANCES} chances`;
   syncButtons();
 }

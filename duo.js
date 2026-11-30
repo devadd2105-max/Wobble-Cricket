@@ -235,7 +235,7 @@ function stepField(dt) {
   const f = duo.field.filter(p => dist(p, m) < reachOf(p, m.bounced)).sort((p, q) => dist(p, m) - dist(q, m))[0];
   if (!f) return;
   if (!m.bounced) {
-    if (Math.random() < catchChance(f, m)) { duo.done = 0; return wicket('Caught!'); }
+    if (Math.random() < catchChance(f, m) * (duo.delivery && duo.delivery.easy ? EASY.catch : 1)) { duo.done = 0; return wicket('Caught!'); }
     // put down: it drops off his hands and has to be picked up
     m.bounced = true; m.vx *= 0.25; m.vy *= 0.25; m.vz = 1; m.react = 0.4; m.plan = null;
     cue('Dropped!', '#ff9f1c', 1.6);
