@@ -382,7 +382,7 @@ const overShoulder = () => look([-185, 175, 28], [320, 58, 2]);
 const soloCamera = () => aerial ? aerialCamera() : play3.camera === 'broadcast' && !buttonsOn() ? look([930, 230, 90], [120, 25, -5]) : look([-215, 235, 500], [295, 55, -20]);
 function battingCamera(eye, target) {
   if (aerial) return aerialCamera();
-  if (play3.camera === 'batter') return look([-190, 178, 40], [300, 30, 2]);
+  if (play3.camera === 'batter') return look([-340, 265, 0], [300, 30, 0]);     // straight behind him and further back
   if (play3.camera === 'shoulder') return overShoulder();
   if (play3.camera === 'broadcast') return behindBowler();
   look(eye, target);
@@ -409,9 +409,9 @@ draw = function () {
   if (aerial) return text(venue.name, W / 2, 40, 30);
   g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(12, 12, 230, 36);
   text(`Runs ${score}    Best ${best}`, 127, 37, 18);
-  if (state === 'title') text('Click to play', W / 2, 140, 40, '#fff');
+  if (state === 'title') text('Tap or click to play', W / 2, 140, 40, '#fff');
   else if (msg) text(msg, W / 2, 110, 44, '#fff');
-  if (state === 'over') text('Click to bat again', W / 2, 160, 24, '#fff');
+  if (state === 'over') text('Tap or click to bat again', W / 2, 160, 24, '#fff');
 };
 
 // ---------- 2 players and career ----------
@@ -534,7 +534,7 @@ function contactCard() {
 }
 
 function replayHud() {
-  chip(`REPLAY  ${duo.delivery ? duo.delivery.name : ''}  (click to skip)`, 12, 12, '#ffd166');
+  chip(`REPLAY  ${duo.delivery ? duo.delivery.name : ''}  (tap or click to skip)`, 12, 12, '#ffd166');
   contactCard();
   if (replay && replay.i >= duo.last.frames.length) text(duo.last.why, 450, 140, 34);
 }
@@ -626,7 +626,7 @@ function drawFielders() {
   duo.field.forEach((f, i) => {
     const keeper = f.role === 'keeper';
     if (f.role === 'bowler' && !live) return;              // he is the one bowling
-    if (keeper && !live && play3.camera === 'shoulder' && !replay) return;   // he would stand right in front of the camera
+    if (keeper && !live && (play3.camera === 'shoulder' || play3.camera === 'batter') && !replay) return;   // he would stand right in front of the camera
     const s = strideOf(f), running = s.moving > 0;
     const look_ = live && m ? Math.atan2(m.y - f.y, m.x - f.x) : Math.atan2(-f.y, -f.x);
     const o = { face: running ? s.face : look_, skin: SKINS[i % 4], pads: keeper, gloves: keeper };
@@ -657,7 +657,7 @@ function scorebug(c) {
   plate(12, 12, 8, 44, kitNow.slash || kitNow.shirt);
   words(`${duo.score}-${duo.wickets}`, 32, 43, 28, '#ffffff');
   const head = c.fielding ? 'Run outs' : c.practice ? 'Practice' : c.tutorial ? 'Tutorial' : c.target ? `Target ${c.target}` : 'Score';
-  const sub_ = c.fielding ? `Chance ${Math.min(duo.balls + 1, CHANCES)} of ${CHANCES}` : c.practice || c.tutorial ? `Out ${duo.wickets} times` : `Wickets ${duo.wickets} of ${c.wickets}`;
+  const sub_ = c.fielding ? `Chance ${Math.min(duo.balls + 1, CHANCES)} of ${CHANCES}` : c.practice || c.tutorial ? `Out ${duo.wickets} time${duo.wickets === 1 ? '' : 's'}` : `Wickets ${duo.wickets} of ${c.wickets}`;
   words(head, 130, 30, 13, '#9fb4d8'); words(sub_, 130, 49, 13, '#9fb4d8');
   words(`Overs ${Math.floor(duo.balls / 6)}.${duo.balls % 6}${c.overs ? '/' + c.overs : ''}`, 245, 30, 13, '#ffd166');
   if (duo.bonus) words(`Bonus ${duo.bonus}`, 245, 49, 13, '#9fb4d8');
@@ -674,7 +674,7 @@ function scorebug(c) {
 
 function hud(on) {
   const d = duo.delivery, c = duo.cfg, pads = buttonsOn();
-  const mid = pads ? 450 : 340, top = pads ? 52 : 140, ready = pads ? 'tap the pitch to bowl' : 'click when ready';
+  const mid = pads ? 450 : 340, top = pads ? 52 : 140, ready = pads ? 'tap the pitch to bowl' : 'tap or click when ready';
   if (pads) padHud(c);
   else {
     // the field map, kept small in the corner
@@ -715,14 +715,15 @@ function hud(on) {
   if (duo.phase !== 'over') contactCard();
   if (duo.phase === 'over') {
     g.fillStyle = 'rgba(10,20,40,.92)'; g.fillRect(180, 160, 540, 310);
-    text(`${duo.verdict}. Click ${c.league ? 'for the league' : 'to play again'}`.replace('!.', '!'), 450, 192, 22);
+    text(`${duo.verdict}. Tap or click ${c.league ? 'for the league' : 'to play again'}`.replace('!.', '!'), 450, 192, 22);
     if (c.fielding) return;
-    drawWagon();
-    text('Innings summary', 570, 232, 17, '#ffd166');
+    const wheel = duo.wheel.length > 0, column = wheel ? 570 : 450;
+    if (wheel) drawWagon();
+    text('Innings summary', column, 232, 17, '#ffd166');
     breakdown().forEach((t, i) => {
       g.font = 'bold 13px system-ui,sans-serif';
-      const size = Math.min(13, 13 * 290 / g.measureText(t).width);
-      text(t, 570, 258 + i * 24, size);
+      const size = Math.min(13, 13 * (wheel ? 290 : 500) / g.measureText(t).width);
+      text(t, column, 258 + i * 24, size);
     });
   }
 }

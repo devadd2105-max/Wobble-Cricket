@@ -7,7 +7,9 @@ const BAT = { grip: 28, from: 8, len: 78, width: 7 };
 
 let state = 'title', score = 0, best = 0, msg = '', wait = 0, balls = 0;
 let fielderCount = 3;
-const bestKey = () => fielderCount === 3 ? 'wobbleBest' : 'wobbleBest' + fielderCount; // one best per setting
+const bestKey = () => fielderCount === 3 ? 'wobbleClassicBest' : 'wobbleBest' + fielderCount; // one best per setting
+// the 2D Original is on the same site and saves 'wobbleBest', so carry an old best over once and then leave that name alone
+try { if (localStorage.getItem('wobbleClassicBest') === null) localStorage.setItem('wobbleClassicBest', Number(localStorage.getItem('wobbleBest')) || 0); } catch (e) {}
 function loadBest() { best = 0; try { best = Number(localStorage.getItem(bestKey())) || 0; } catch (e) {} }
 
 const mouse = { x: 190, y: 420 };   // bat target in the swing plane

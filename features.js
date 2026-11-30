@@ -74,7 +74,7 @@ function breakdown() {
   const outs = Object.entries(duo.outs).map(([k, v]) => `${k.replace('!', '')} ${v}`).join(', ') || 'none';
   const best = duo.bestShot ? `${duo.bestShot.name}, ${duo.bestShot.runs} run${duo.bestShot.runs > 1 ? 's' : ''}, ${duo.bestShot.far} m` : 'none yet';
   return [`Dot balls ${Math.round(dots / n * 100)}%`, `Timing: ${timing}`, `Dismissals: ${outs}`,
-    `Runs ${duo.score} from ${duo.balls} balls`, `Fours ${duo.fours}, sixes ${duo.sixes}`,
+    `Runs ${duo.score} from ${duo.balls} ball${duo.balls === 1 ? '' : 's'}`, `Fours ${duo.fours}, sixes ${duo.sixes}`,
     `Strike rate ${Math.round(duo.score / n * 100)}`, `Best shot: ${best}`];
 }
 

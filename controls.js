@@ -126,7 +126,8 @@ function scoreBar(c) {
   const left = ballLimit(c) ? ballLimit(c) - duo.balls : 0, need = c.target ? Math.max(0, c.target - duo.score) : 0;
   const line = c.fielding ? 'Fielding' : c.target ? `Need ${need}${left ? ` off ${left}, RRR ${(need * 6 / left).toFixed(1)}` : ''}`
     : c.practice || c.tutorial ? 'Practice' : `Run rate ${duo.balls ? (duo.score * 6 / duo.balls).toFixed(2) : '0.00'}`;
-  words(line, 486, y + 24, 10, '#9fb4d8');
+  g.font = '800 10px system-ui,sans-serif';
+  words(line, 486, y + 24, Math.min(10, 10 * 106 / g.measureText(line).width), '#9fb4d8');   // a long chase line must stay in its box
   words(duo.rule ? `Mystery: ${duo.rule.name}` : windText(duo.wind), 606, y + 12, 10, '#14213d');
   words(duo.delivery ? `${names.bowler ? names.bowler + ',' : duo.delivery.kind} ${duo.delivery.speed} km/h` : `${names.bowler || 'Bowling'} ${duo.wickets}-${duo.score}`, 606, y + 24, 10, '#14213d');
   const done = duo.balls % 6 || (duo.balls && duo.phase !== 'ready' ? 6 : 0), over = done ? duo.marks.slice(-done) : [];
@@ -281,6 +282,9 @@ function padHud(c) {
     put($('corner'), 'hidden', !playing);
     document.body.classList.toggle('big', playing && wantBig);
     put($('menuBtn'), 'textContent', wantBig ? '\u2630 Menu' : '\u2922 Big');
+    // with the menu open, fit the picture into what is left of the window so the score bar stays on screen
+    const stage = $('stage'), fit = playing && solo && !wantBig && innerWidth > innerHeight;
+    put(stage.style, 'maxWidth', fit ? `min(99vw, ${Math.round(Math.max(innerHeight - stage.offsetTop - 6, innerHeight * 0.6) * 1.8)}px)` : '');
     document.body.classList.toggle('pads-solo', buttonsOn() && solo && !duo.cfg.fielding);
     const show = buttonsOn() && inMatch && !duo.cfg.fielding && !aerial && !replay && !paused && duo.phase !== 'over';
     put($('pads'), 'hidden', !show);

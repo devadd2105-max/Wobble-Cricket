@@ -181,7 +181,8 @@ function matchResult() {
     return won ? 'Target reached: you win!' : duo.score === c.target - 1 ? 'Scores level: a tie' : `Short by ${c.target - duo.score}`;
   }
   if (c.challenge) shareChallenge();
-  return `Innings over: ${duo.score + duo.bonus} points`;
+  const points = duo.score + duo.bonus;
+  return `Innings over: ${points} point${points === 1 ? '' : 's'}`;
 }
 
 function leagueResult(won) {
