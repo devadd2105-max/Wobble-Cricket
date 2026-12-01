@@ -190,10 +190,12 @@ function tick(dt) {
     owed -= TICK;
   }
 }
-let slow = 0, frames = 0;           // smoothed time between frames, in ms
+let slow = 0, frames = 0, longRun = 0; // smoothed time between frames, in ms; long frames in a row
 function loop(t) {
   const gap = t - last;
-  if (last && gap < 2000) slow = slow ? slow * 0.95 + gap * 0.05 : gap;     // longer than that is a sleeping tab
+  longRun = gap > 100 ? longRun + 1 : 0;
+  // a few frozen frames (loading, switching tabs) are not a slow device; a long run of them is
+  if (last && gap < 2000 && (!longRun || longRun > 5)) slow = slow ? slow * 0.95 + gap * 0.05 : gap;     // 2 s or more is a sleeping tab
   frames++;
   // under about 40 frames a second; a device that is crawling is not made to wait 90 frames
   if ((frames > 90 && slow > 25 || frames > 10 && slow > 250) && GL.ok && !GL.isLow()) GL.setLow(true);
