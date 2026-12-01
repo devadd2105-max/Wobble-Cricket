@@ -47,13 +47,14 @@ const GOALS = [
   { id: 'fifty', text: 'Score 50 in one innings', need: 1, kind: 'kit', item: 'Midnight Teal' }
 ];
 const rewards = { progress: {}, stance: 'Classic', glove: 'White', sound: 'Willow', loadouts: [null, null, null], standard: false };
+const own = (table, key) => Object.prototype.hasOwnProperty.call(table, key);
 const unlocked = (kind, item) => { const goal = GOALS.find(q => q.kind === kind && q.item === item); return !goal || (rewards.progress[goal.id] || 0) >= goal.need; };
 try {
   const s = JSON.parse(localStorage.getItem('wobbleRewards')) || {};
   for (const q of GOALS) { const n = s.progress && s.progress[q.id]; if (Number.isInteger(n) && n > 0) rewards.progress[q.id] = Math.min(n, q.need); }
   if (STANCES.includes(s.stance) && unlocked('stance', s.stance)) rewards.stance = s.stance;
-  if (GLOVES[s.glove] && unlocked('glove', s.glove)) rewards.glove = s.glove;
-  if (BAT_SOUNDS[s.sound] && unlocked('sound', s.sound)) rewards.sound = s.sound;
+  if (own(GLOVES, s.glove) && unlocked('glove', s.glove)) rewards.glove = s.glove;
+  if (own(BAT_SOUNDS, s.sound) && unlocked('sound', s.sound)) rewards.sound = s.sound;
   if (Array.isArray(s.loadouts)) rewards.loadouts = [0, 1, 2].map(i => s.loadouts[i] && typeof s.loadouts[i] === 'object' ? s.loadouts[i] : null);
   rewards.standard = s.standard === true;
 } catch (e) {}

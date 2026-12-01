@@ -14,6 +14,8 @@
     setMode('duo', true);
     duoNew({ solo: true, wickets: 3, ...cfg });
     $('career').hidden = true;
+    $('drills').hidden = $('throws').hidden = true;
+    $('practice').className = '';
     layout(true);
   }
 
@@ -22,7 +24,10 @@
     play({ challenge: true, seed, overs, rng: mulberry(seed), target: target || undefined, name: target ? 'Chase' : 'Set a score' });
   }
 
+  addEventListener('storage', () => { if (loadCareer() && !$('career').hidden) shop(); });
+
   function shop() {
+    loadCareer();
     const box = $('career');
     box.textContent = '';
     box.hidden = false;
@@ -58,7 +63,8 @@
     STATS.forEach((name, i) => {
       const level = save.stats[i], cost = 40 * (level + 1);
       const b = make('button', level >= 5 ? `${name} max` : `${name} ${level}/5 (${cost})`, r, () => {
-        if (save.coins < cost || save.stats[i] !== level) return;
+        loadCareer();
+        if (save.coins < cost || save.stats[i] !== level) return shop();
         save.coins -= cost; save.stats[i]++; store(); shop();
       });
       b.disabled = level >= 5 || save.coins < cost;
@@ -69,7 +75,11 @@
       list.forEach((item, i) => {
         const have = save[owned].includes(i);
         const b = make('button', have ? item.name : `${item.name} (${item.cost})`, d, () => {
-          if (!have) { save.coins -= item.cost; save[owned].push(i); }
+          loadCareer();
+          if (!save[owned].includes(i)) {
+            if (save.coins < item.cost) return shop();
+            save.coins -= item.cost; save[owned].push(i);
+          }
           save[key] = i; store(); shop();
         });
         b.className = save[key] === i ? 'on' : '';
@@ -107,7 +117,9 @@
   $('quick').addEventListener('click', quick);
   $('solo').addEventListener('click', () => { $('career').hidden = true; layout(false); });
   $('duo').addEventListener('click', () => { $('career').hidden = true; layout(true); $('p2').hidden = false; });
-  $('careerBtn').addEventListener('click', () => { setMode('solo'); layout(false); shop(); });
+  // the panel sits over whatever is being played: opening or closing it never throws an innings away
+  window.openCareer = shop;
+  $('careerBtn').addEventListener('click', () => { if ($('career').hidden) shop(); else $('career').hidden = true; });
 
   $('loft').addEventListener('click', () => { opts.loft = !opts.loft; $('loft').textContent = opts.loft ? 'Lofted' : 'Along the ground'; });
   SHOTS.forEach((s, i) => make('option', s.name, $('shot')).value = i);
@@ -130,7 +142,7 @@
   for (const [key, v] of Object.entries(VENUES)) make('option', v.name, $('venue')).value = key;
   let chosen = 'lords';
   try { chosen = localStorage.getItem('wobbleVenue') || chosen; } catch (e) {}
-  const setVenue = key => { venue = VENUES[key] || VENUES.lords; $('venue').value = VENUES[key] ? key : 'lords'; try { localStorage.setItem('wobbleVenue', key); } catch (e) {} };
+  const setVenue = key => { if (!Object.prototype.hasOwnProperty.call(VENUES, key)) key = 'lords'; venue = VENUES[key]; $('venue').value = key; try { localStorage.setItem('wobbleVenue', key); } catch (e) {} };
   $('venue').addEventListener('change', e => setVenue(e.target.value));
   setVenue(chosen);
   [0, 1].forEach(p => {

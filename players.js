@@ -20,7 +20,7 @@ const KITS = [
 const wearing = [0, 3];                       // kit of player 1 and player 2
 try {
   const saved = JSON.parse(localStorage.getItem('wobbleKits'));
-  if (Array.isArray(saved)) saved.slice(0, 2).forEach((k, i) => { if (KITS[k]) wearing[i] = k; });
+  if (Array.isArray(saved)) saved.slice(0, 2).forEach((k, i) => { if (Number.isInteger(k) && KITS[k]) wearing[i] = k; });
 } catch (e) {}
 // the fielding side wears something neither batter is wearing
 const opposition = () => KITS[[1, 4, 8].find(i => !wearing.includes(i))];

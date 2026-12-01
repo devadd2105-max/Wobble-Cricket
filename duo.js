@@ -76,7 +76,7 @@ function duoClick() {
   if (aerial) return;
   if (!duo) return duoNew();
   if (duo.phase === 'over' && duo.t <= 0) {
-    if (duo.cfg.league) return document.getElementById('careerBtn').click();
+    if (duo.cfg.league) return window.openCareer();
     if (duo.cfg.rng) duo.cfg.rng = mulberry(duo.cfg.seed);
     return duoNew(duo.cfg);
   }
@@ -400,8 +400,10 @@ function setMode(next, quiet) {
   loadBest(); placeFielders(); syncButtons();
   el('share').hidden = true;
 }
-for (const b of document.querySelectorAll('button[data-c]')) b.addEventListener('pointerdown', () => cancelRun());
-for (const b of document.querySelectorAll('button[data-b]')) b.addEventListener('pointerdown', () => turnBack());
+// pointerdown is quickest; a click with no pointer behind it is the keyboard or a screen reader
+const onPress = (b, act) => { b.addEventListener('pointerdown', act); b.addEventListener('click', e => { if (e.detail === 0) act(); }); };
+for (const b of document.querySelectorAll('button[data-c]')) onPress(b, () => cancelRun());
+for (const b of document.querySelectorAll('button[data-b]')) onPress(b, () => turnBack());
 addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.key === '3' || e.key === '8') cancelRun();
@@ -415,7 +417,7 @@ el('fielders').addEventListener('input', () => { // game.js updates the count fi
     duo.field = newField();
   }
 });
-for (const b of runButtons()) b.addEventListener('pointerdown', () => call(+b.dataset.p, +b.dataset.n));
+for (const b of runButtons()) onPress(b, () => call(+b.dataset.p, +b.dataset.n));
 // footwork: W A S D or the arrow keys, held down
 const FOOT_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 const typing = e => e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
@@ -424,6 +426,7 @@ addEventListener('keydown', e => {
   if (mode !== 'duo' || typing(e) || e.ctrlKey || e.metaKey) return;
   if (FOOT_KEYS.includes(k)) { stepKeys.add(k); e.preventDefault(); }
   else if (e.key === ' ' && !e.repeat) {
+    if (e.target && e.target.closest && e.target.closest('button, summary, a')) return;   // let it press that control
     e.preventDefault(); pointer.x = pointer.y = 0;
     if (buttonsOn() && duo && duo.phase === 'bowl') playShot('front'); else duoClick();
   }

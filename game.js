@@ -193,8 +193,10 @@ function tick(dt) {
 let slow = 0, frames = 0;           // smoothed time between frames, in ms
 function loop(t) {
   const gap = t - last;
-  if (last && gap < 250) slow = slow ? slow * 0.95 + gap * 0.05 : gap;
-  if (++frames > 90 && slow > 25 && GL.ok && !GL.isLow()) GL.setLow(true);   // under about 40 frames a second
+  if (last && gap < 2000) slow = slow ? slow * 0.95 + gap * 0.05 : gap;     // longer than that is a sleeping tab
+  frames++;
+  // under about 40 frames a second; a device that is crawling is not made to wait 90 frames
+  if ((frames > 90 && slow > 25 || frames > 10 && slow > 250) && GL.ok && !GL.isLow()) GL.setLow(true);
   let dt = Math.min((t - last) / 1000 || 0, 0.1);   // a hidden tab never fast-forwards the match
   last = t;
   if (freeze > 0) { const held = Math.min(freeze, dt); freeze -= held; dt -= held; }

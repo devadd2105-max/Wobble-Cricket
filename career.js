@@ -33,16 +33,25 @@ const SQUAD = [
 const TEAMS = ['Harbour Hawks', 'Hill Tigers', 'River Kites', 'Metro Comets', 'Island Storm'];
 
 const save = { coins: 0, stats: [0, 0, 0, 0], bats: [0], bat: 0, grounds: [0], ground: 0 };
-// Only accept values that make sense; anything damaged keeps its default
-try {
-  const s = JSON.parse(localStorage.getItem('wobbleCareer')) || {};
-  const whole = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
-  if (whole(s.coins, 1e7)) save.coins = s.coins;
-  if (Array.isArray(s.stats)) save.stats = save.stats.map((d, i) => whole(s.stats[i], 5) ? s.stats[i] : d);
-  if (Array.isArray(s.bats)) save.bats = [...new Set([0, ...s.bats.filter(i => whole(i, BATS.length - 1))])];
-  if (save.bats.includes(s.bat)) save.bat = s.bat;
-} catch (e) {}
-const store = () => { try { localStorage.setItem('wobbleCareer', JSON.stringify(save)); } catch (e) {} };
+// Only accept values that make sense; anything damaged keeps its default.
+// Another tab may have spent or earned coins, so this is read again before anything is changed.
+let seenCareer = null;
+function loadCareer() {
+  try {
+    const raw = localStorage.getItem('wobbleCareer');
+    if (raw === seenCareer) return false;
+    seenCareer = raw;
+    const s = JSON.parse(raw) || {};
+    const whole = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+    if (whole(s.coins, 1e7)) save.coins = s.coins;
+    if (Array.isArray(s.stats)) save.stats = save.stats.map((d, i) => whole(s.stats[i], 5) ? s.stats[i] : d);
+    if (Array.isArray(s.bats)) save.bats = [...new Set([0, ...s.bats.filter(i => whole(i, BATS.length - 1))])];
+    if (save.bats.includes(s.bat)) save.bat = s.bat;
+    return true;
+  } catch (e) { return false; }
+}
+loadCareer();
+const store = () => { try { const raw = JSON.stringify(save); localStorage.setItem('wobbleCareer', raw); seenCareer = raw; } catch (e) {} };
 
 const opts = { aim: 0, loft: false, shot: 0, weather: 'Clear', sound: false };
 let league = null;
@@ -173,7 +182,7 @@ function matchResult() {
     try { top = Number(localStorage.getItem(key)) || 0; localStorage.setItem(key, Math.max(top, duo.score)); } catch (e) {}
     return duo.score > top ? `New best: ${duo.score}` : `Out for ${duo.score}. Best ${top}`;
   }
-  if (c.solo) { save.coins += duo.score + duo.bonus; store(); }
+  if (c.solo) { loadCareer(); save.coins += duo.score + duo.bonus; store(); }
   if (c.survive) return duo.wickets < c.wickets ? 'You survived!' : 'Bowled out';
   if (c.target) {
     const won = duo.score >= c.target;
@@ -199,5 +208,7 @@ function drawWagon() {
   const cx = 305, cy = 330, k = 105 / ROPE;
   dot(cx, cy, 108, '#4f9d52');
   for (const w of duo.wheel) line(cx - 10 * k, cy, cx + (w.x - CENTRE.x) * k, cy + w.y * k, 2, w.runs >= 6 ? '#e63946' : w.runs === 4 ? '#ffe066' : '#fff');
-  text('Wagon wheel: red 6, yellow 4, white other', cx, 456, 13, '#fff');
+  const key = 'Wagon wheel: red 6, yellow 4, white other';
+  g.font = 'bold 13px system-ui,sans-serif';
+  text(key, cx, 456, Math.min(13, 13 * 236 / g.measureText(key).width), '#fff');
 }

@@ -159,6 +159,8 @@ function padHud(c) {
   const press = (node, down) => {
     node.addEventListener('pointerdown', e => { e.preventDefault(); node.classList.add('pressed'); down(e); });
     for (const kind of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(kind, () => node.classList.remove('pressed'));
+    // Enter, Space and screen readers send a click with no pointer behind it
+    if (node.tagName === 'BUTTON') node.addEventListener('click', e => { if (e.detail === 0) down(e); });
   };
   // touch the page only when something has changed, so nothing is rebuilt every frame
   const put = (target, key, value) => { if (target[key] !== value) target[key] = value; };
@@ -192,6 +194,16 @@ function padHud(c) {
   for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture']) walk.addEventListener(kind, halt);
 
   const stick = $('stick');
+  // arrows turn the shot direction 15 degrees at a time while the joystick has the keyboard
+  stick.addEventListener('keydown', e => {
+    const turn = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!turn) return;
+    e.preventDefault(); e.stopPropagation();
+    const [x, y] = aimToStick(opts.aim), a = Math.atan2(y, x) + turn * Math.PI / 12;
+    opts.aim = stickToAim(Math.cos(a), Math.sin(a));
+    if (duo) duo.did.aim = true;
+    sync();
+  });
   for (let i = 0; i < 8; i++) {
     const tick = document.createElement('i');
     tick.style.transform = `rotate(${i * 45}deg) translateY(var(--tick))`;
@@ -286,7 +298,7 @@ function padHud(c) {
     const stage = $('stage'), fit = playing && solo && !wantBig && innerWidth > innerHeight;
     put(stage.style, 'maxWidth', fit ? `min(99vw, ${Math.round(Math.max(innerHeight - stage.offsetTop - 6, innerHeight * 0.6) * 1.8)}px)` : '');
     document.body.classList.toggle('pads-solo', buttonsOn() && solo && !duo.cfg.fielding);
-    const show = buttonsOn() && inMatch && !duo.cfg.fielding && !aerial && !replay && !paused && duo.phase !== 'over';
+    const show = GL.ok && buttonsOn() && inMatch && !duo.cfg.fielding && !aerial && !replay && !paused && duo.phase !== 'over';
     put($('pads'), 'hidden', !show);
     if (!show) { if (walking !== null) halt(); return; }
     const live = duo.phase === 'live';
@@ -300,6 +312,11 @@ function padHud(c) {
     for (const b of intentButtons) b.classList.toggle('on', b.dataset.i === now);
     const trick = ['', 'Scoop', 'Reverse', 'Heli'][trickFor(opts.aim)];
     if (shown !== trick) { shown = trick; special.innerHTML = `Special<br>${trick}`; }
+    const degrees = Math.round(opts.aim * 180 / Math.PI);
+    if (stick.getAttribute('aria-valuenow') !== String(degrees)) {
+      stick.setAttribute('aria-valuenow', degrees);
+      stick.setAttribute('aria-valuetext', Math.abs(degrees) < 8 ? 'straight' : `${Math.abs(degrees)} degrees to the ${degrees > 0 ? 'off' : 'leg'} side`);
+    }
     let [x, y] = held || aimToStick(opts.aim);
     const size = Math.hypot(x, y) || 1, reach = held ? Math.min(size, 0.34) : 0.34;
     put(knob.style, 'left', `${(50 + x / size * reach * 100).toFixed(1)}%`);

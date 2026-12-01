@@ -12,7 +12,7 @@
   const fill = (select, entries) => { select.textContent = ''; return entries.map(([value, label]) => { const o = make('option', label, select); o.value = value; return o; }); };
   const inMatch = () => mode === 'duo' && !!duo;
   // keep the keyboard for the game after a button or list has been used
-  document.addEventListener('click', e => { if (e.target.tagName === 'BUTTON') e.target.blur(); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail > 0) b.blur(); });
   for (const s of document.querySelectorAll('select')) s.addEventListener('change', () => s.blur());
 
   // ---------- pause ----------
@@ -47,6 +47,17 @@
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && inMatch() && ['runup', 'bowl', 'live'].includes(duo.phase)) setPaused(true); });
 
+  // Tab goes round the buttons of an open dialog instead of wandering behind it
+  function holdFocus(box, e) {
+    if (e.key !== 'Tab') return;
+    const items = [...box.querySelectorAll('button, input')].filter(n => n.getClientRects().length);
+    if (!items.length) return;
+    const at = items.indexOf(document.activeElement), step = e.shiftKey ? -1 : 1;
+    e.preventDefault();
+    items[at < 0 ? 0 : (at + step + items.length) % items.length].focus();
+  }
+  $('pause').addEventListener('keydown', e => holdFocus($('pause'), e));
+
   // ---------- names ----------
   const fields = ['name0', 'name1', 'nameBowler'];
   let resumeAfter = false;
@@ -79,6 +90,7 @@
   for (const kind of ['keydown', 'keyup']) $('names').addEventListener(kind, e => {
     e.stopPropagation();
     if (kind === 'keydown' && e.key === 'Escape') closeNames(false);
+    if (kind === 'keydown') holdFocus($('names'), e);
   });
   showRunNames();
 
@@ -118,7 +130,7 @@
     const group = make('span', `${label}: `, throwBar);
     Object.entries(THROWS).forEach(([kind, t], i) => {
       const b = make('button', `${t.name} [${keys[i].toUpperCase()}]`, group);
-      b.addEventListener('pointerdown', () => chooseThrow(kind, end));
+      onPress(b, () => chooseThrow(kind, end));
       addEventListener('keydown', e => { if (e.key.toLowerCase() === keys[i] && !e.repeat && inMatch() && duo.cfg.fielding) chooseThrow(kind, end); });
     });
   });
@@ -207,14 +219,15 @@
   function useLoadout(i) {
     const l = rewards.loadouts[i];
     if (!l) return;
-    if (SHOTS[l.shot]) { $('shot').value = l.shot; opts.shot = l.shot; }
+    if (Number.isInteger(l.shot) && SHOTS[l.shot]) { $('shot').value = l.shot; opts.shot = l.shot; }
     if (!!l.loft !== opts.loft) $('loft').click();
     for (const id of ['foot', 'intent', 'grip']) if ([...$(id).options].some(o => o.value === l[id])) { $(id).value = l[id]; play3[id] = l[id]; }
+    loadCareer();
     if (save.bats.includes(l.bat)) { save.bat = l.bat; store(); }
     if (STANCES.includes(l.stance) && unlocked('stance', l.stance)) rewards.stance = l.stance;
-    if (GLOVES[l.glove] && unlocked('glove', l.glove)) rewards.glove = l.glove;
-    if (BAT_SOUNDS[l.sound] && unlocked('sound', l.sound)) rewards.sound = l.sound;
-    if (KITS[l.kit] && unlocked('kit', KITS[l.kit].name)) wearing[0] = l.kit;
+    if (own(GLOVES, l.glove) && unlocked('glove', l.glove)) rewards.glove = l.glove;
+    if (own(BAT_SOUNDS, l.sound) && unlocked('sound', l.sound)) rewards.sound = l.sound;
+    if (Number.isInteger(l.kit) && KITS[l.kit] && unlocked('kit', KITS[l.kit].name)) wearing[0] = l.kit;
     storeRewards(); refresh();
   }
   function loadoutBar() {
@@ -230,15 +243,17 @@
   refresh();
 
   // leaving practice or the tutorial for another mode tidies their bars away
-  for (const id of ['quick', 'solo', 'duo', 'careerBtn', 'tutorial']) $(id).addEventListener('click', () => {
+  for (const id of ['quick', 'solo', 'duo', 'tutorial']) $(id).addEventListener('click', () => {
     $('drills').hidden = $('throws').hidden = true;
     $('practice').className = '';
     if (id !== 'tutorial') { endCoach(); $('tutorial').className = ''; }
     setPaused(false);
   });
 
-  // a few times a second: tick off tutorial lessons and light up the replay button
+  // a few times a second: tick off tutorial lessons, light up the replay button and read out results
   setInterval(() => {
+    const said = !inMatch() ? '' : duo.phase === 'over' ? duo.verdict || '' : duo.msg ? `${duo.msg} Score ${duo.score} for ${duo.wickets}.` : '';
+    if ($('announce').textContent !== said) $('announce').textContent = said;
     if (lesson >= 0 && (!duo || !duo.cfg.tutorial)) { endCoach(); $('tutorial').className = ''; }
     if (lesson >= 0 && !paused && LESSONS[lesson][1]()) { lesson++; showCoach(); }
     const can = inMatch() && canReplay();
