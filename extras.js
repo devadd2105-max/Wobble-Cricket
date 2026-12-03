@@ -2,7 +2,7 @@
 // Game feel and match craft: contact feedback, running risk, fielder strengths, field settings,
 // match moments, shot-mastery rewards, last-ball replay and fielding practice.
 
-const prefs = { trail: 'short', guide: true, preset: 'balanced', controls: 'buttons', radar: true, camera: 'shoulder', level: 'easy' };
+const prefs = { trail: 'short', guide: true, preset: 'balanced', controls: 'buttons', radar: true, camera: 'shoulder', level: 'easy', replays: true };
 // slower ball; share of a timing slip removed; slips up to this many seconds; how early "HIT NOW!" lights up
 const EASY = { pace: 0.45, forgive: 0.92, reach: 0.55, cue: 0.45, catch: 0.4 };   // catch: fielders hold fewer
 try {
@@ -13,6 +13,7 @@ try {
   if (s.controls === 'aim') prefs.controls = 'aim';
   if (s.level === 'normal') prefs.level = 'normal';
   if (s.radar === false) prefs.radar = false;
+  if (s.replays === false) prefs.replays = false;
   if (['shoulder', 'broadcast', 'batter', 'side'].includes(s.camera)) prefs.camera = s.camera;
 } catch (e) {}
 // on-screen buttons like a mobile cricket game, or the older move-to-aim

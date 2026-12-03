@@ -76,3 +76,10 @@ Fielding is hands-on only in fielding practice.
 
 Inspired by the physics cricket genre, including Bennett Foddy's *Little Master Cricket*.
 All code and art here are original.
+
+## Broadcast touches
+- Fans in the stands wear the two players' kits.
+- A score board on the sight screen shows the score, overs, both batters and the state of the ball.
+- Fours and sixes are replayed automatically; Skip, tap, or "Replays off" (also in settings) ends or disables them. The Replay button still shows the last ball on demand.
+- A dismissed batter walks to the dugout while a card shows their innings and the team score.
+- The ball scuffs and darkens as it ages (it also swings less); the HUD and sight-screen board show its state.

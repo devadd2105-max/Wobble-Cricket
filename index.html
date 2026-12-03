@@ -106,6 +106,8 @@
   body.pads-solo #stage{width:min(99vw,(100vh - 80px)*1.8)}
   body.pads-solo:has(#coach:not([hidden])) #stage,body.pads-solo:has(#drills:not([hidden])) #stage{width:min(99vw,(100vh - 135px)*1.8)}
   /* big screen: the picture fills the window and the menus step out of the way */
+  #replayBar{position:absolute;right:1.2cqw;top:14.1cqw;display:flex;gap:.5cqw;z-index:3}
+  #replayBar button{height:3.6cqw;min-height:32px;padding:0 1.1cqw;margin:0;border-radius:.6cqw;background:rgba(10,18,38,.85);color:#ffd166;font:800 1.5cqw system-ui,sans-serif}
   #corner{position:absolute;left:1.2cqw;top:14.1cqw;display:flex;gap:.5cqw}
   #corner button{height:3.6cqw;min-height:24px;padding:0 .9cqw;margin:0;border-radius:.6cqw;background:rgba(10,18,38,.8);color:#fff;font:800 1.35cqw system-ui,sans-serif}
   body.big{padding:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center}
@@ -210,6 +212,7 @@
   <label>Ball trail <select id="trail"><option value="off">Off</option><option value="short">Short</option><option value="long">Long</option></select></label>
   <label><input id="guide" type="checkbox"> Sweet-spot guide in practice</label>
   <label><input id="radar" type="checkbox" checked> Field map on the picture</label>
+  <label><input id="replaysOn" type="checkbox" checked> Replay fours and sixes</label>
   <label><input id="standard" type="checkbox"> Standard stats (career upgrades off)</label>
 </div>
 <div class="bar">
@@ -236,6 +239,10 @@
   <button id="cornerPause" aria-label="Pause">&#10074;&#10074;</button>
   <button id="cornerFull" aria-label="Full screen">&#9974;</button>
   <button id="cornerNames">&#9998; Names</button>
+</div>
+<div id="replayBar" hidden>
+  <button id="skipReplay">Skip replay</button>
+  <button id="replayOff">Replays off</button>
 </div>
 <div id="pads" hidden>
   <div id="moveBox">
@@ -307,6 +314,7 @@
 <script src="players.js"></script>
 <script src="anim.js"></script>
 <script src="render3d.js"></script>
+<script src="broadcast.js"></script>
 <script src="menu.js"></script>
 <script src="modes.js"></script>
 <script src="controls.js"></script>

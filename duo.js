@@ -313,7 +313,11 @@ function finishBall(why) {
   duo.card[faced].r += duo.score - before; duo.card[faced].b++;
   duo.stand.r += duo.score - before; duo.stand.b++;
   duo.marks.push(/^(Bowled|Caught|Run out)/.test(why) ? 'W' : duo.score - before);
-  if (/^(Bowled|Caught|Run out)/.test(why)) duo.outEnd = duo.outWho ?? faced;
+  if (/^(Bowled|Caught|Run out)/.test(why)) {
+    duo.outEnd = duo.outWho ?? faced;
+    duo.walk = { who: duo.outEnd, len: 6, from: duo.outEnd === duo.striker ? [105, 0] : [540, -38], stand: `${duo.stand.r} (${duo.stand.b})` };
+  } else duo.walk = null;
+  duo.autoReplay = goodShot(why) && !duo.cfg.tutorial;
   delete duo.outWho;
   commentate(why, before);
   duo.balls++;
@@ -322,7 +326,7 @@ function finishBall(why) {
   const c = duo.cfg;
   const over = duo.wickets >= c.wickets || (ballLimit(c) && duo.balls >= ballLimit(c)) || (c.target && duo.score >= c.target);
   keepRecording(why);
-  duo.msg = why; duo.phase = over ? 'over' : 'result'; duo.t = 1.8;
+  duo.msg = why; duo.phase = over ? 'over' : 'result'; duo.t = duo.walk ? (over ? (duo.walk.len = 3.2) : duo.walk.len) : 1.8;
   if (over) {
     duo.verdict = matchResult();
     if (real(c) && c.target && duo.score >= c.target && duo.balls === ballLimit(c)) celebrate('LAST-BALL WIN!');
@@ -345,7 +349,11 @@ function duoUpdate(dt) {
   if (duo.cfg.zones && (duo.phase === 'ready' || duo.phase === 'runup')) duo.zone = Math.atan2(Math.sin(duo.zone + 0.45 * dt), Math.cos(duo.zone + 0.45 * dt));
   if (duo.phase === 'runup' || duo.phase === 'result' || duo.phase === 'over') duo.t -= dt;
   if (duo.phase === 'runup') { duo.strikerAtStart = duo.striker; if (duo.t <= 0) release(); }
-  if (duo.phase === 'result' && duo.t <= 0) { duo.phase = 'ready'; duoReset(); }
+  if (duo.phase === 'result' && duo.t <= 0 && autoReplayDue()) {
+    duo.autoReplay = false;
+    if (startReplay()) { replay.auto = true; return; }
+  }
+  if (duo.phase === 'result' && duo.t <= 0) { duo.autoReplay = false; duo.walk = null; duo.phase = 'ready'; duoReset(); }
 }
 
 let duoDraw = () => {};   // replaced by render3d.js

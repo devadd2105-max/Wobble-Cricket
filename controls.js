@@ -223,6 +223,10 @@ function padHud(c) {
   stick.addEventListener('pointermove', e => { if (e.pointerId === dragging) drag(e); });
   for (const kind of ['pointerup', 'pointercancel']) stick.addEventListener(kind, () => { dragging = null; held = null; });
 
+  $('replaysOn').checked = prefs.replays;
+  $('replaysOn').addEventListener('change', e => setReplays(e.target.checked));
+  $('skipReplay').addEventListener('click', () => stopReplay());
+  $('replayOff').addEventListener('click', () => { setReplays(false); stopReplay(); });
   $('radar').checked = prefs.radar;
   $('radar').addEventListener('change', e => { prefs.radar = e.target.checked; storePrefs(); });
 

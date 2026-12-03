@@ -257,6 +257,7 @@
     if (lesson >= 0 && (!duo || !duo.cfg.tutorial)) { endCoach(); $('tutorial').className = ''; }
     if (lesson >= 0 && !paused && LESSONS[lesson][1]()) { lesson++; showCoach(); }
     const can = inMatch() && canReplay();
+    $('replayBar').hidden = !(inMatch() && replay);
     $('replayBtn').disabled = !can;
     $('replayBtn').className = can && /^(SIX|FOUR|Bowled|Caught|Run out)/.test(duo.last.why) ? 'on' : '';
   }, 150);

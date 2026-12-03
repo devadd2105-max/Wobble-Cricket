@@ -202,6 +202,14 @@ const GL = (() => {
     return statics[key] = { ...m, parts };
   }
 
+  // Drop a scenery set that is no longer wanted (for example the crowd in old kit colours)
+  function forget(key) {
+    const m = statics[key];
+    if (!m) return;
+    try { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); } catch (e) {}
+    delete statics[key];
+  }
+
   // A model (such as a player in one pose) is built once, then drawn wherever it is needed
   const models = new Map();
   let placed = [];
@@ -287,6 +295,6 @@ const GL = (() => {
     canvas.addEventListener('webglcontextlost', e => e.preventDefault());
     canvas.addEventListener('webglcontextrestored', init);
   }
-  return { ok: !!gl, canvas, begin, render, scenery, face, box, sphere, limb, loft, blade, model, scaled, setLow, isLow: () => low, COARSE,
+  return { ok: !!gl, canvas, begin, render, scenery, face, box, sphere, limb, loft, blade, model, scaled, forget, setLow, isLow: () => low, COARSE,
     stats: () => ({ triangles: (solid.n + glass.n + placed.reduce((s, p) => s + p.m.count * STRIDE, 0)) / STRIDE / 3, models: models.size }) };
 })();

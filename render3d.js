@@ -198,8 +198,10 @@ function person(x, z, outfit, name, swing = 0, scale = 1, options = {}) {
 }
 
 function ball3(at, radius = R) {
-  GL.sphere(at, radius, '#c1121f');
-  GL.sphere(at, radius * 1.04, '#f8f9fa', [1, 0.12, 1]);   // seam
+  const w = wearOf();
+  GL.sphere(at, radius, hexMix('#c1121f', '#6e2a22', w));
+  GL.sphere(at, radius * 1.04, hexMix('#f8f9fa', '#b9a98f', w), [1, 0.12, 1]);   // seam, greyer as the ball ages
+  if (w > 0.5) GL.sphere([at[0] + radius * 0.2, at[1] + radius * 0.35, at[2]], radius * 0.62, '#8a5a44', [1, 0.7, 1]);   // a scuffed patch
 }
 
 // ---------- the ground ----------
@@ -237,7 +239,7 @@ function stand(a0, a1, i) {
     for (let n = 0; n < 7; n++) {
       if ((n * 5 + k * 3 + i) % 6 === 0) continue;                      // a few empty seats
       const p = mix3(around(a0, (g0 + g1) / 2, y1), around(a1, (g0 + g1) / 2, y1), (n + 0.5) / 7);
-      const colour = CROWD[(n * 3 + k * 5 + i * 7) % CROWD.length];
+      const colour = fanColour(n, k, i);
       GL.box(p[0] - 7, p[0] + 7, p[1], p[1] + 17, p[2] - 7, p[2] + 7, colour);
       GL.box(p[0] - 5, p[0] + 5, p[1] + 18, p[1] + 28, p[2] - 5, p[2] + 5, '#c68642');
     }
@@ -339,6 +341,7 @@ function buildGround(part) {
   }
   if (v.lords) { part(behind(Math.PI, 1.16), pavilion); part(behind(0, 1.2), mediaCentre); }
   else part(behind(0, 1.04), () => { const x = cx + ropeAt(0) * M * 1.04; GL.box(x, x + 12, 0, 190, -170, 170, v.nets ? '#16191d' : '#f1f3f5'); });   // sight screen
+  part(behind(DUG.a, DUG.g), dugout);
   if (v.chepauk) part(() => aerial, railway);
   if (v.lights) for (const a of [0.75, 2.4, -0.75, -2.4]) part(behind(a, 1.45), () => floodlight(a));
 }
@@ -355,6 +358,7 @@ function lighting() {
 }
 
 // Sky, then the 3D scene, then the name tags
+let shownGround = '';
 function present(focus = [CENTRE.x * M, 0, 0]) {
   const horizon = H / 2 + (cam.f[1] / Math.hypot(cam.f[0], cam.f[2])) * FOCAL;
   const fade = g.createLinearGradient(0, 0, 0, Math.max(horizon, 1));
@@ -362,7 +366,10 @@ function present(focus = [CENTRE.x * M, 0, 0]) {
   g.fillStyle = fade; g.fillRect(0, 0, W, H);
   if (!aerial) skyDetail(horizon);
   if (!GL.ok) return text('This browser cannot show 3D (WebGL 2 is needed)', W / 2, H / 2, 22);
-  GL.render(GL.scenery(venue.name, buildGround), lighting(), focus);
+  const key = venue.name + '|' + wearing.join();
+  if (shownGround && shownGround !== key) GL.forget(shownGround);     // the crowd wears the two kits, so a kit change rebuilds it
+  shownGround = key;
+  GL.render(GL.scenery(key, buildGround), lighting(), focus);
   g.drawImage(GL.canvas, 0, 0, W, H);
   for (const [name, at, size] of aerial ? [] : labels) {
     const p = project(at);
@@ -417,6 +424,8 @@ draw = function () {
 
 // ---------- 2 players and career ----------
 function duoCamera() {
+  const wk = !aerial && walkState();
+  if (wk) return walkCamera(wk);
   if (aerial || !duo || duo.phase !== 'live' || !duo.map) return battingCamera([-230, 250, 550], [310, 55, -20]);
   const m = duo.map, at = fieldWorld(m, 7), mid = [(at[0] + 292) / 2, at[1] / 2, at[2] / 2];
   const dir = unit({ side: [-0.35, 0.5, 1], batter: [-1, 0.5, 0.15], shoulder: [-1, 0.5, 0.15], broadcast: [1, 0.5, 0.15] }[play3.camera]);
@@ -450,6 +459,7 @@ duoDraw = function () {
   drawTail();
   if (ball) { const at = deliveryAt(ball); ball3(at, R * 0.75); shadowDot(at); }
   drawBits();
+  sightBoard();
   present(duo.phase === 'live' && duo.map ? [(duo.map.x * M + 292) / 2, 0, duo.map.y * M / 2] : [300, 0, 0]);
   drawAim();
   if (buttonsOn() && !replay) pitchMarker();
@@ -460,6 +470,7 @@ duoDraw = function () {
   drawFlash();
   if (replay) return replayHud();
   hud(duo.striker);
+  walkCard();
   announce();
   moments();
 };
@@ -535,7 +546,7 @@ function contactCard() {
 }
 
 function replayHud() {
-  chip(`REPLAY  ${duo.delivery ? duo.delivery.name : ''}  (tap or click to skip)`, 12, 12, '#ffd166');
+  chip(`REPLAY  ${duo.delivery ? duo.delivery.name : ''}  (tap or click to skip, or switch replays off)`, 12, 12, '#ffd166');
   contactCard();
   if (replay && replay.i >= duo.last.frames.length) text(duo.last.why, 450, 140, 34);
 }
@@ -576,6 +587,15 @@ function drawBatters() {
   const moved = duo.running || (['live', 'result', 'over'].includes(duo.phase) && (duo.done || duo.progress));
   const since = FX.now - FX.ended, happy = (duo.phase === 'result' || duo.phase === 'over') && /^(SIX|FOUR)/.test(duo.msg);
   const hop = happy ? Math.abs(Math.sin(since * 8)) * 9 : 0;
+  const wk = walkState();
+  if (wk) {
+    const p = walkPose(wk), other = 1 - wk.who;
+    if (other === on) batter3d(KITS[wearing[on]]);
+    else person(540, -38, KITS[wearing[other]], name(other), 0, 1, { ...kitted(other), y: 0 });
+    person(p.x, p.z, KITS[wearing[wk.who]], name(wk.who), p.moving ? Math.sin(wk.f * 80) * 0.7 : 0, 1,
+      { ...kitted(wk.who), face: p.face, lean: 0.12, y: p.moving ? Math.abs(Math.cos(wk.f * 80)) * 1.5 : 0 });
+    return;
+  }
   if (moved) {
     // the two batters run in separate lanes so they do not overlap
     const p = duo.progress, going = duo.running, swing = going ? Math.sin(p * 26) : 0;
@@ -675,7 +695,7 @@ function scorebug(c) {
 
 function hud(on) {
   const d = duo.delivery, c = duo.cfg, pads = buttonsOn();
-  const mid = pads ? 450 : 340, top = pads ? 52 : 140, ready = pads ? 'tap the pitch to bowl' : 'tap or click when ready';
+  const mid = pads ? 450 : 340, top = pads ? 26 : 140, ready = pads ? 'tap the pitch to bowl' : 'tap or click when ready';
   if (pads) padHud(c);
   else {
     // the field map, kept small in the corner
@@ -683,6 +703,7 @@ function hud(on) {
     scorebug(c);
     if (d) chip(`${names.bowler || d.kind}: ${d.name}  ${d.speed} km/h`, 12, 62, '#ffffff');
     if (duo.shot) chip(`Timing: ${duo.shot.label} ${Math.round(duo.shot.quality * 100)}%`, 12, 90, duo.shot.label === 'Sweet spot' ? '#ffd000' : '#ffffff');
+    chip(`Ball: ${wearWord(wearOf())}`, 12, 118, '#ffb07c');
     chip(windText(duo.wind), 12, 466, '#ffffff');
     if (duo.rule) text(`Mystery over: ${duo.rule.name}`, 450, 485, 16, '#ffd166');
   }
